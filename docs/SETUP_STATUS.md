@@ -13,7 +13,7 @@ here. The click-by-click guide these steps come from is
 |---|---|
 | Cloudflare | tizcat.com on the Free plan; 7 Workers live; Email Routing still receives hamid@ and ramona@ and forwards to Gmail; no Turnstile widget; Zero Trust (Access) not turned on |
 | Resend | tizcat.com **Verified**; sends TizCat's account emails; 4 emails sent so far, all delivered |
-| Zoho | A personal Zoho mailbox (an @zohomail.com address) exists and works. tizcat.com itself is **not connected** to Zoho yet: no Zoho records in DNS, mail still arrives through Cloudflare |
+| Zoho | A personal Zoho mailbox (an @zohomail.com address) exists and works. tizcat.com is **not connected** to Zoho, by choice for now (2026-11-28): mail stays in Gmail until TizCat grows |
 | TizCat accounts | Sign-up works end to end: an account made with the Zoho address on 2026-11-28 got its email and was confirmed a minute later |
 
 ## Cloudflare
@@ -55,10 +55,20 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 
 | Zoho detail | Value |
 |---|---|
-| Plan or subscription | Chosen 2026-11-28: Mail Lite 5 GB, 1 user (about $12 a year). The Forever Free plan did not show in the Admin Console |
+| Plan or subscription | None bought. Decided 2026-11-28: tizcat.com mail stays in the founders' Gmail for now; Zoho comes when TizCat grows (Forever Free where offered, a small box below the paid plans on zoho.com/mail/zohomail-pricing.html; otherwise Mail Lite 5 GB) |
 | Zoho CRM edition and users |  |
-| tizcat.com added in the Admin Console |  |
-| Mailboxes made | Planned: one shared mailbox, hamid@tizcat.com, with ramona@ and account@tizcat.com as aliases that both receive and send |
+| tizcat.com added in the Admin Console | No |
+| Mailboxes made | None. hamid@ and ramona@ forward to the founders' Gmail accounts; sending as tizcat.com is Thunderbird through Resend (`visuals\emails_1.docx`, Part 2B) |
+
+## Sending as tizcat.com, for now (decided 2026-11-28)
+
+| Item | State |
+|---|---|
+| Receiving | Cloudflare Email Routing: hamid@ and ramona@ accepted, unknown addresses refused (checked 2026-11-28 without sending) |
+| Sending | Thunderbird reads each founder's Gmail and sends through smtp.resend.com (port 465, SSL/TLS, user name resend) |
+| Keys | One Resend key each, sending only, tizcat.com only (`hamid-mail-thunderbird`, `ramona-mail-thunderbird`, made 2026-11-28); both logged in to smtp.resend.com successfully; kept in `%LOCALAPPDATA%\TizCatServer\mail-keys.txt` until saved |
+| Why not Gmail's "Send mail as" | Google ends it for outside addresses in January 2027 and may already refuse new setups (support.google.com/mail/answer/17101213) |
+| Limit | The founders' emails share Resend's free 100 a day and 3,000 a month with TizCat's account emails |
 
 ## TizCat accounts
 
@@ -75,10 +85,11 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 |---|---|
 | 1. Resend DNS records | Done 2026-11-25 |
 | 2. Account emails switch to Resend | Done 2026-11-25 |
-| 3. Zoho mailboxes (ownership, mailboxes, DKIM) | Not done for tizcat.com (no records). A personal Zoho mailbox exists |
-| 4. Incoming mail moves to Zoho | Not started: Email Routing still on. Turning it off is done for you, after Part 3, then Zoho's MX and SPF go in |
-| 5. Ramona's first login | Waits for Part 3 |
-| 6. Two-step sign-in | Not visible from here |
+| 2B. tizcat.com addresses from Gmail (added 2026-11-28) | Keys made and tested; Thunderbird on each computer is the founders' step |
+| 3. Zoho mailboxes (ownership, mailboxes, DKIM) | Later, when TizCat grows (decided 2026-11-28). A personal Zoho mailbox exists |
+| 4. Incoming mail moves to Zoho | Later, with Zoho. Email Routing stays on until then |
+| 5. Ramona's first login | Later, with Zoho |
+| 6. Two-step sign-in | Later, with Zoho; Part 2B.6 covers the Gmail accounts now |
 | 7. Accounts plan and choices | Written; open decisions still in `ACCOUNTS_PLAN.md` section 10 |
 | 8. Connect your TizCat | 8.1 done (account made and confirmed); 8.2 and 8.3 not yet |
 | 9. Turnstile | Not started |
@@ -88,10 +99,11 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 
 ## Next, in order
 
-1. Zoho for tizcat.com: Part 3, Steps 3.3 (ownership), 3.4 to 3.6
-   (mailboxes) and 3.7 (DKIM).
-2. Part 4: Email Routing is turned off for you, then Zoho's three MX records
-   and the SPF record `v=spf1 include:zohomail.com ~all` go in at
-   tizcat.com. Resend keeps working: its own SPF sits on `send.tizcat.com`.
-3. Part 8.2: connect the TizCat browser to the account and turn on sync.
-4. Part 9 (Turnstile), then Part 10 (Access), then Part 11 (sign-in apps).
+1. Part 2B: Thunderbird on both computers, a first email as tizcat.com,
+   2-Step Verification on both Gmail accounts.
+2. Part 8.2: connect the TizCat browser to the account and turn on sync.
+3. Part 9 (Turnstile), then Part 10 (Access), then Part 11 (sign-in apps).
+4. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
+   turned off, Zoho's three MX records and the SPF record
+   `v=spf1 include:zohomail.com ~all` go in at tizcat.com; Resend keeps
+   working, since its own SPF sits on `send.tizcat.com`.
