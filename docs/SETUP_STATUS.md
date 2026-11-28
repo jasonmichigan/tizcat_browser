@@ -55,10 +55,10 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 
 | Zoho detail | Value |
 |---|---|
-| Plan or subscription |  |
+| Plan or subscription | Chosen 2026-11-28: Mail Lite 5 GB, 1 user (about $12 a year). The Forever Free plan did not show in the Admin Console |
 | Zoho CRM edition and users |  |
 | tizcat.com added in the Admin Console |  |
-| Mailboxes made |  |
+| Mailboxes made | Planned: one shared mailbox, hamid@tizcat.com, with ramona@ and account@tizcat.com as aliases that both receive and send |
 
 ## TizCat accounts
 
