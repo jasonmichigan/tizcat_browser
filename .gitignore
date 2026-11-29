@@ -28,6 +28,12 @@ tests/out/
 node_modules/
 __pycache__/
 
+# Captures of personal account pages (phone numbers, recovery details):
+# never part of the version history.
+visuals/hamidgmail.pdf
+visuals/*gmail*.pdf
+visuals/*google-account*.*
+
 # Office and Windows leftovers, and the backup copies kept before a
 # hand-edited Word document is changed in place (e.g. about_v1.docx.bak-20261124).
 ~$*
