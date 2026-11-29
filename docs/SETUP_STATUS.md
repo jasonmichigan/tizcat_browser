@@ -85,7 +85,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 |---|---|
 | 1. Resend DNS records | Done 2026-11-25 |
 | 2. Account emails switch to Resend | Done 2026-11-25 |
-| 2B. tizcat.com addresses from Gmail (added 2026-11-28) | Keys made and tested; Thunderbird on each computer is the founders' step |
+| 2B. tizcat.com addresses in Gmail (added 2026-11-28) | Done 2026-11-28: Gmail website "Send mail as" through Resend for both founders; tests out and replies back both delivered (replies 01:01 UTC 2026-11-29). Parts 3 to 6 below are now Appendix A of the guide (version 4) |
 | 3. Zoho mailboxes (ownership, mailboxes, DKIM) | Later, when TizCat grows (decided 2026-11-28). A personal Zoho mailbox exists |
 | 4. Incoming mail moves to Zoho | Later, with Zoho. Email Routing stays on until then |
 | 5. Ramona's first login | Later, with Zoho |
