@@ -184,9 +184,13 @@ function useUp(entry) {
 }
 
 // A fresh answer from the check for the form (or view) `where`: "" when the
-// check is off, null when it could not be had.
-async function checkToken(where) {
+// check is off, null when it could not be had. The automated tests (a test
+// address, with the tests' secret) skip it, as the server does for them.
+async function checkToken(where, email = "") {
   if (!(await checksReady)) {
+    return "";
+  }
+  if (testHeaders()["x-tizcat-test"] && /@test\.tizcat\.com$/i.test(email)) {
     return "";
   }
   const box = $(".turnstile", where);
@@ -296,7 +300,7 @@ async function signup(form) {
     return;
   }
   say(form, "Securing your password...", true);
-  const [keys, token] = await Promise.all([accountKeys(form.password.value, email), checkToken(form)]);
+  const [keys, token] = await Promise.all([accountKeys(form.password.value, email), checkToken(form, email)]);
   if (token === null) {
     say(form, NO_CHECK);
     return;
@@ -323,7 +327,7 @@ async function signup(form) {
 
 async function resend(where, email) {
   say(where, "One moment...", true);
-  const token = await checkToken(where);
+  const token = await checkToken(where, email);
   if (token === null) {
     say(where, NO_CHECK);
     return;
@@ -366,7 +370,7 @@ async function login(form) {
   say(form, "Securing your password...", true);
   // A remembered browser skips the check; the server decides, by account.
   const skip = (await checksReady) && knownBrowser;
-  const [keys, token] = await Promise.all([accountKeys(password, email), skip ? "" : checkToken(form)]);
+  const [keys, token] = await Promise.all([accountKeys(password, email), skip ? "" : checkToken(form, email)]);
   if (token === null) {
     say(form, NO_CHECK);
     return;
@@ -374,7 +378,7 @@ async function login(form) {
   let result = await call("POST", "/v1/account/login", withCheck({ email, authKey: keys.authKey }, token));
   if (skip && result.error && result.error.code === "bot_check") {
     // Remembered by another account, not this one: the check after all.
-    const again = await checkToken(form);
+    const again = await checkToken(form, email);
     if (again === null) {
       say(form, NO_CHECK);
       return;
@@ -416,7 +420,7 @@ async function forgot(form) {
     return;
   }
   say(form, "One moment...", true);
-  const token = await checkToken(form);
+  const token = await checkToken(form, email);
   if (token === null) {
     say(form, NO_CHECK);
     return;
