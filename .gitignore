@@ -37,6 +37,7 @@ visuals/*google-account*.*
 # Office and Windows leftovers, and the backup copies kept before a
 # hand-edited Word document is changed in place (e.g. about_v1.docx.bak-20261124).
 ~$*
+.~lock.*#
 *.tmp
 *.bak
 *.bak-*
