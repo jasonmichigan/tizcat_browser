@@ -74,6 +74,7 @@ const problem = (result) => (result.error && result.error.message) || "That did 
 const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const widgets = new Map();    // box -> {id, used, pending}
 let checksReady = null;       // resolves to true when the check is on
+let knownBrowser = false;     // an account remembers this browser: log-in tries without the check first
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -87,6 +88,7 @@ function loadScript(src) {
 
 async function startChecks() {
   const result = await call("GET", "/v1/account/checks");
+  knownBrowser = !!result.knownBrowser;
   if (!result.ok || !result.turnstile) {
     return false;
   }
@@ -112,7 +114,7 @@ async function startChecks() {
       appearance: "interaction-only",
       "response-field": false,
       callback: (token) => finish(token),
-      "before-interactive-callback": () => say(where, "Please tick the box below to continue.", true),
+      "before-interactive-callback": () => say(where, "Please tick the box above to continue.", true),
       "error-callback": () => {
         finish(null);
         return true;
@@ -287,12 +289,23 @@ async function login(form) {
     return;
   }
   say(form, "Securing your password...", true);
-  const [keys, token] = await Promise.all([accountKeys(password, email), checkToken(form)]);
+  // A remembered browser skips the check; the server decides, by account.
+  const skip = (await checksReady) && knownBrowser;
+  const [keys, token] = await Promise.all([accountKeys(password, email), skip ? "" : checkToken(form)]);
   if (token === null) {
     say(form, NO_CHECK);
     return;
   }
-  const result = await call("POST", "/v1/account/login", withCheck({ email, authKey: keys.authKey }, token));
+  let result = await call("POST", "/v1/account/login", withCheck({ email, authKey: keys.authKey }, token));
+  if (skip && result.error && result.error.code === "bot_check") {
+    // Remembered by another account, not this one: the check after all.
+    const again = await checkToken(form);
+    if (again === null) {
+      say(form, NO_CHECK);
+      return;
+    }
+    result = await call("POST", "/v1/account/login", withCheck({ email, authKey: keys.authKey }, again));
+  }
   if (!result.ok) {
     say(form, problem(result));
     if (result.error && result.error.code === "not_verified") {
@@ -301,6 +314,7 @@ async function login(form) {
     }
     return;
   }
+  knownBrowser = true;  // the server just remembered this browser
   vaultKey = result.vaultKey ? await unwrapVaultKey(keys.wrapKey, result.vaultKey).catch(() => null) : null;
   form.reset();
   say(form, "");

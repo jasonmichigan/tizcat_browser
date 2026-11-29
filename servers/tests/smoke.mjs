@@ -31,6 +31,13 @@ async function get(url, options = {}) {
   return { response, body };
 }
 
+// The private note that makes this browser "remembered" (skips the bot check).
+function knownFrom(response) {
+  const raw = response.headers.get("set-cookie") || "";
+  const m = raw.match(/(__Host-tz_known=[^;]+)/);
+  return m ? m[1] : "";
+}
+
 function cookieFrom(response) {
   const raw = response.headers.get("set-cookie") || "";
   const m = raw.match(/(__Host-tz_session=[^;]+)/);
@@ -166,6 +173,22 @@ async function main() {
   const unlocked = r.body.vaultKey ? await unwrapVaultKey(keys.wrapKey, r.body.vaultKey) : null;
   record("log in", r.response.status === 200 && r.body.account.email === email && r.body.account.verified === true && !!cookie);
   record("log in hands back the sync key, which only the password unlocks", unlocked === vaultKey);
+  let known = knownFrom(r.response);
+  record("log in remembers this browser", !!known);
+  if (checkOn) {
+    // Without the tests' secret, as a real browser: the note is what counts.
+    const browser = { origin: ACCOUNT, "content-type": "application/json" };
+    r = await get(`${ACCOUNT}/v1/account/checks`, { headers: { cookie: known } });
+    record("the page learns this browser is remembered", r.body.knownBrowser === true);
+    r = await get(`${ACCOUNT}/v1/account/login`, { method: "POST", headers: browser, body: JSON.stringify({ email, authKey }) });
+    record("bot check: the same account from a browser it does not know meets it", r.response.status === 403 &&
+      r.body.error.code === "bot_check");
+    r = await get(`${ACCOUNT}/v1/account/login`, {
+      method: "POST", headers: { ...browser, cookie: known }, body: JSON.stringify({ email, authKey }),
+    });
+    record("bot check: a remembered browser logs in without it", r.response.status === 200 && !!cookieFrom(r.response));
+    known = knownFrom(r.response) || known;
+  }
 
   r = await get(`${ACCOUNT}/v1/account/devices`, {
     method: "POST", headers: { ...site, cookie }, body: JSON.stringify({ name: "smoke test" }),
@@ -233,8 +256,13 @@ async function main() {
   r = await post("change-password", { authKey: (await accountKeys("not it at all", email)).authKey, newAuthKey: next.authKey,
     vaultKey: await wrapVaultKey(next.wrapKey, vaultKey) }, { cookie });
   record("change password needs the current one", r.response.status === 401);
-  r = await post("change-password", { authKey, newAuthKey: next.authKey, vaultKey: await wrapVaultKey(next.wrapKey, vaultKey) }, { cookie });
+  r = await post("change-password", { authKey, newAuthKey: next.authKey, vaultKey: await wrapVaultKey(next.wrapKey, vaultKey) },
+    { cookie: `${cookie}; ${known}` });
   record("change password", r.body.ok === true);
+  if (checkOn) {
+    r = await get(`${ACCOUNT}/v1/account/checks`, { headers: { cookie: known } });
+    record("a password change keeps the browser that made it remembered", r.body.knownBrowser === true);
+  }
   r = await post("login", { email, authKey });
   record("the old password no longer works", r.response.status === 401);
   r = await post("unlock", { authKey: next.authKey }, { cookie });
@@ -255,6 +283,10 @@ async function main() {
   record("reset: the email must be the account's", r.response.status === 400 && r.body.error.code === "wrong_email");
   r = await post("reset-password", { token: resetToken, email, authKey: reset.authKey, vaultKey: await wrapVaultKey(reset.wrapKey, newVault) });
   record("reset the password", r.body.ok === true);
+  if (checkOn) {
+    r = await get(`${ACCOUNT}/v1/account/checks`, { headers: { cookie: known } });
+    record("a reset forgets every remembered browser", r.body.knownBrowser === false);
+  }
   r = await get(`${API}/v1/account/me`, { headers: auth });
   record("a reset signs out the browsers", r.response.status === 401);
   r = await post("login", { email, authKey: reset.authKey });

@@ -4,7 +4,8 @@
 // account, confirm the email, forgot password, the account page), served
 // with strict security headers.
 // API (/v1/account/..., on this site and through api.tizcat.com):
-//   GET    /v1/account/checks               the page's bot check: Turnstile's site key, or null when off
+//   GET    /v1/account/checks               the page's bot check: Turnstile's site key (null when off)
+//                                            and whether this browser is remembered
 //   POST   /v1/account/signup               {email, authKey, vaultKey} -> a confirmation email
 //   POST   /v1/account/verify-email         {token}  the link in that email activates the account
 //   POST   /v1/account/resend-verification  {email}
@@ -41,6 +42,10 @@ export const VERSION = "0.2.0";
 const ORIGIN = "https://account.tizcat.com";
 const COOKIE = "__Host-tz_session";
 const SESSION_DAYS = 30;
+// A browser that logged in to an account is remembered for 90 days (renewed
+// at each log-in): its later log-ins to that account skip the bot check.
+const KNOWN_COOKIE = "__Host-tz_known";
+const KNOWN_DAYS = 90;
 const VERIFY_HOURS = 48;
 const RESET_MINUTES = 60;
 const LINKS_PER_HOUR = 5;           // emails of one kind to one account
@@ -262,12 +267,14 @@ async function login(request, env, config) {
   if (!(await limited(env.LOGIN_LIMITER, request, email))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
-  if (!(await turnstileOk(env, config, body, request))) {
-    return error(403, "bot_check", "Please complete the check and try again.");
-  }
   const user = await env.DB.prepare(
     "SELECT id, email, salt, verifier, email_verified, created_at, vault_key FROM users WHERE email = ?1",
   ).bind(email).first();
+  // A browser this account logged in from before skips the bot check.
+  const remembered = !!user && (await rememberedFor(request, env)) === user.id;
+  if (!remembered && !(await turnstileOk(env, config, body, request))) {
+    return error(403, "bot_check", "Please complete the check and try again.");
+  }
   if (!(await passwordMatches(env, user, body.authKey))) {
     return error(401, "wrong_login", "That email and password do not match an account.");
   }
@@ -275,7 +282,9 @@ async function login(request, env, config) {
     return error(403, "not_verified",
       "Please confirm your email first: open the link we sent you when you signed up.");
   }
-  return startSession(env, user, 200);
+  const answer = await startSession(env, user, 200);
+  answer.headers.append("set-cookie", await rememberBrowser(request, env, user.id));
+  return answer;
 }
 
 async function startSession(env, user, status) {
@@ -357,6 +366,7 @@ async function resetPassword(request, env, config) {
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(link.user_id),
     env.DB.prepare("UPDATE devices SET revoked_at = ?2 WHERE user_id = ?1 AND revoked_at IS NULL")
       .bind(link.user_id, now),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(link.user_id),
   ]);
   return json({ ok: true, email: link.email });
 }
@@ -390,6 +400,8 @@ async function changePassword(request, env, config) {
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1 AND token_hash != ?2")
       .bind(user.id, await sha256(cookieToken(request))),
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1 AND kind = 'reset'").bind(user.id),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1 AND token_hash != ?2")
+      .bind(user.id, await sha256(cookieToken(request, KNOWN_COOKIE) || "")),
   ]);
   await deliver(request, env, config, user.email, "changed", null);
   return json({ ok: true });
@@ -458,6 +470,7 @@ async function deleteAccount(request, env, config) {
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(user.id),
     env.DB.prepare("DELETE FROM devices WHERE user_id = ?1").bind(user.id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(user.id),
   ]);
   return json({ ok: true }, 200, { "set-cookie": clearCookie() });
@@ -630,11 +643,11 @@ function clearCookie() {
   return `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 
-function cookieToken(request) {
+function cookieToken(request, cookieName = COOKIE) {
   const cookies = request.headers.get("cookie") || "";
   for (const part of cookies.split(";")) {
     const [name, ...rest] = part.trim().split("=");
-    if (name === COOKIE) {
+    if (name === cookieName) {
       const value = rest.join("=");
       return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
     }
@@ -685,9 +698,43 @@ async function deviceFor(env, token) {
 
 // What the page needs for the bot check: Turnstile's site key (public; it
 // is in every page that shows the widget) while the check is on.
+// Also whether this browser is remembered by an account (not which one):
+// the page then tries a log-in without the check first.
 async function pageChecks(request, env, config) {
   const siteKey = config.features.turnstile && config.turnstile && config.turnstile.siteKey;
-  return json({ ok: true, turnstile: siteKey ? { siteKey } : null });
+  const knownBrowser = siteKey ? !!(await rememberedFor(request, env)) : false;
+  return json({ ok: true, turnstile: siteKey ? { siteKey } : null, knownBrowser });
+}
+
+// The account that remembers this browser (its id), or null.
+async function rememberedFor(request, env) {
+  const token = cookieToken(request, KNOWN_COOKIE);
+  if (!token) {
+    return null;
+  }
+  const row = await env.DB.prepare(
+    "SELECT user_id FROM known_browsers WHERE token_hash = ?1 AND expires_at > ?2",
+  ).bind(await sha256(token), Date.now()).first();
+  return row ? row.user_id : null;
+}
+
+// After a correct password: a new note for this browser (the old one, if
+// any, is dropped, as are the account's expired ones). Answers the cookie.
+async function rememberBrowser(request, env, userId) {
+  const now = Date.now();
+  const token = randomToken(32);
+  const old = cookieToken(request, KNOWN_COOKIE);
+  const steps = [
+    env.DB.prepare(
+      "INSERT INTO known_browsers (token_hash, user_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)",
+    ).bind(await sha256(token), userId, now, now + KNOWN_DAYS * 86400_000),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1 AND expires_at <= ?2").bind(userId, now),
+  ];
+  if (old) {
+    steps.push(env.DB.prepare("DELETE FROM known_browsers WHERE token_hash = ?1").bind(await sha256(old)));
+  }
+  await env.DB.batch(steps);
+  return `${KNOWN_COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${KNOWN_DAYS * 86400}`;
 }
 
 // Turnstile (Cloudflare's free bot check) on the four forms that anyone can

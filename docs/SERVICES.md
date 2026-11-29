@@ -272,6 +272,14 @@ Not free:
   `GET /v1/account/checks` whether it is on, so `turnstile: false` plus
   `deploy.ps1 config` turns it off again with no deploy. The automated
   tests (test addresses with the tests' secret) skip it.
+  Remembered browsers (since 2026-11-29): after a correct password the
+  browser gets a private cookie (`__Host-tz_known`, 90 days, renewed at
+  each log-in; only its hash is kept, table `known_browsers`), and its
+  later log-ins to that account skip the check. Sign-up, forgot password
+  and send-again always check. A password reset forgets all of an
+  account's browsers, a password change keeps only the one that made it,
+  and deleting the account removes them; "sign out everywhere" must clear
+  them too when it is built.
 
 ## Placeholders, for later
 

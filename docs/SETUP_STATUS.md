@@ -26,7 +26,7 @@ here. The click-by-click guide these steps come from is
 | Email Routing | On. hamid@tizcat.com to Hamid's Gmail, ramona@tizcat.com to Ramona's Gmail; everything else is refused. Three verified destination addresses |
 | MX and SPF at tizcat.com | Cloudflare's (route1, route2, route3.mx.cloudflare.net; `include:_spf.mx.cloudflare.net`) |
 | DMARC | `v=DMARC1; p=none; rua=mailto:hamid@tizcat.com` |
-| Turnstile | Widget "TizCat accounts" made 2026-11-29 03:56 UTC: Managed, account.tizcat.com only, no pre-clearance. Switched on about 04:20 UTC for sign-up, log-in, forgot password and send the link again; a real browser passed it on all four forms, and requests without it are refused |
+| Turnstile | Widget "TizCat accounts" made 2026-11-29 03:56 UTC: Managed, account.tizcat.com only, no pre-clearance. Switched on about 04:20 UTC for sign-up, log-in, forgot password and send the link again; a real browser passed it on all four forms, and requests without it are refused. 2026-11-29: remembered browsers (option 2) skip it when logging in to the same account again; tested in a real browser and by the server test |
 | Zero Trust and Access | Not turned on; admin.tizcat.com has no DNS record yet (Part 10) |
 
 ## Resend
