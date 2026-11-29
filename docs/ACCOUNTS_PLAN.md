@@ -240,7 +240,8 @@ sync**: it does not start by itself).
    TizCat has a LinkedIn page; Facebook once the privacy and data-deletion
    pages are live.
 5. **Zoho CRM Free**, when Ramona needs it.
-6. **Decide the open questions** in section 10.
+6. **Decide the open questions** in section 10: done 2026-11-28 (all
+   recommendations kept; payments still open).
 
 ## 9. Costs as TizCat grows
 
@@ -254,19 +255,23 @@ sync**: it does not start by itself).
 
 Roughly **$25/month at thousands of users**.
 
-## 10. Open decisions
+## 10. Decisions
 
-1. **Username:** a log-in name (log in with username or email), or only a
-   name shown in the account and Rewards? *Recommended: log in with
-   either.*
-2. **Sync for social sign-in:** a separate sync passphrase, or a key the
-   server holds? *Recommended: passphrase.* A server-held key is weaker
-   and breaks the promise that TizCat cannot read user data.
-3. **Two-step verification:** optional or required? *Recommended:
-   optional, offered after sign-up.*
-4. **Newsletter tool:** Resend or Zoho Campaigns.
-5. **Payment provider** for TizCat Cloud: Stripe, or Paddle / Lemon
-   Squeezy. Later.
+Decided on 2026-11-28: every recommendation kept (`visuals\emails_1.docx`,
+Part 7, "Your choices").
+
+1. **Username:** log in with the username or the email; the email stays
+   required; names such as admin, tizcat, support and yuzal are blocked.
+2. **Sync for social sign-in:** a separate sync passphrase, asked the
+   first time sync is turned on. A server-held key would be weaker and
+   would break the promise that TizCat cannot read user data.
+3. **Two-step verification:** optional, offered after sign-up.
+4. **Sign-in buttons:** GitHub, Google and Microsoft first; LinkedIn and
+   Facebook after Part 12; Apple only with a Mac or iPhone version.
+5. **Newsletter:** Resend, only for people who tick "send me news", with an
+   unsubscribe link in every newsletter.
+6. **Payment provider** for TizCat Cloud: still open, decided when prices
+   are set (Stripe, or Paddle / Lemon Squeezy).
 
 ## Sources (checked 2026-11-25)
 

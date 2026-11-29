@@ -90,7 +90,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | 4. Incoming mail moves to Zoho | Later, with Zoho. Email Routing stays on until then |
 | 5. Ramona's first login | Later, with Zoho |
 | 6. Two-step sign-in | Later, with Zoho; Part 2B.6 covers the Gmail accounts now |
-| 7. Accounts plan and choices | Written; open decisions still in `ACCOUNTS_PLAN.md` section 10 |
+| 7. Accounts plan and choices | Done 2026-11-28: every recommendation kept (`ACCOUNTS_PLAN.md` section 10); the payment provider waits for prices |
 | 8. Connect your TizCat | 8.1 done (account made and confirmed); 8.2 and 8.3 not yet |
 | 9. Turnstile | Not started |
 | 10. Cloudflare Access for the admin page | Not started |
