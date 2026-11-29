@@ -106,6 +106,25 @@ async function main() {
   record("account site page", r.response.status === 200 && r.body.includes("Log in to TizCat") &&
     r.body.includes("Forgot your password?") && !!r.response.headers.get("content-security-policy"));
 
+  // The bot check (Turnstile): the page learns whether it is on; while on, a
+  // log-in without a real answer is refused. (Test addresses with the tests'
+  // secret skip it, so the steps below run either way.)
+  r = await get(`${ACCOUNT}/v1/account/checks`);
+  const checkOn = !!(r.body && r.body.turnstile);
+  record("bot check setting for the page", r.response.status === 200 && r.body.ok === true &&
+    (r.body.turnstile === null || /^0x[A-Za-z0-9_-]+$/.test(r.body.turnstile.siteKey)), checkOn ? "on" : "off");
+  if (checkOn) {
+    const stranger = `nobody-${randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "x")}@example.com`;
+    const plain = { origin: ACCOUNT, "content-type": "application/json" };
+    for (const [what, extra] of [["no answer", {}], ["a made-up answer", { turnstile: "made-up" }]]) {
+      r = await get(`${ACCOUNT}/v1/account/login`, {
+        method: "POST", headers: plain, body: JSON.stringify({ email: stranger, authKey, ...extra }),
+      });
+      record(`bot check: a log-in with ${what} is refused`, r.response.status === 403 &&
+        r.body.error && r.body.error.code === "bot_check");
+    }
+  }
+
   r = await get(`${ACCOUNT}/v1/account/signup`, {
     method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" },
     body: JSON.stringify({ email, authKey, vaultKey: await wrapVaultKey(keys.wrapKey, vaultKey) }),
@@ -114,7 +133,9 @@ async function main() {
 
   r = await post("signup", { email, authKey, vaultKey: await wrapVaultKey(keys.wrapKey, vaultKey) },
     { "x-tizcat-test": "wrong" });
-  record("a test address gets no email without the tests' secret", r.response.status === 503);
+  record("a test address gets no email without the tests' secret", checkOn
+    ? r.response.status === 403 && r.body.error.code === "bot_check"
+    : r.response.status === 503);
 
   r = await post("signup", { email, authKey, vaultKey: await wrapVaultKey(keys.wrapKey, vaultKey) });
   const verifyToken = r.body.test && r.body.test.token;

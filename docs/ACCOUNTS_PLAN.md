@@ -51,8 +51,7 @@ happens in your own accounts).
 |---|---|
 | Sign-up with email and password (typed twice), agree to the terms | Live |
 | Confirmation email (link valid 48 hours) and "resend confirmation" | Live |
-| Smart captcha (Turnstile) on sign-up and log-in | Partly built: the server check exists but is switched off; the page widget is missing |
-| Smart captcha on forgot-password and resend-confirmation (these send email, so bots could flood a stranger's inbox and use up the daily limit) | To build |
+| Smart captcha (Turnstile) on all four forms anyone can send: sign-up, log-in, forgot password, send the confirmation again (the last two send email, so bots could otherwise flood a stranger's inbox and use up the daily limit) | Live since 2026-11-28: widget "TizCat accounts" (Managed, account.tizcat.com only), checked by the server with the token's hostname; tested in a real browser on all four forms |
 | Rate limits (5 emails a minute per address, a log-in limit) | Live |
 | Username chosen by the user: unique, 3 to 20 letters, numbers or dots, case-insensitive, with blocked names (admin, tizcat, support, yuzal and similar) so nobody can pose as staff. Email stays required for confirmation and reset | To build (decision 1) |
 | Social sign-in: GitHub, Google, Microsoft first; LinkedIn and Facebook once their apps exist | To build |
@@ -209,7 +208,7 @@ before downloads start on 2026-12-31 (Product Hunt).
   2026-11-18).
 
 **Phase 1: a solid email-and-password account.**
-Turnstile on all four forms, username, change email, sign out everywhere,
+Turnstile on all four forms (done 2026-11-28), username, change email, sign out everywhere,
 security emails, security activity, breached-password warning, terms
 version record, admin console.
 
@@ -229,7 +228,7 @@ to 13 (Part 8 connects your TizCat; after logging in, click **Turn on
 sync**: it does not start by itself).
 
 1. **Resend DNS records** in Cloudflare (`visuals\emails_1.docx`, Part 1).
-2. **Turnstile widget:** Cloudflare dashboard > Turnstile > Add widget,
+2. **Turnstile widget** (done 2026-11-28): Cloudflare dashboard > Turnstile > Add widget,
    hostname `account.tizcat.com`, mode "Managed". Save both keys in
    `%LOCALAPPDATA%\TizCatServer\new-keys.txt` (never in the Drive
    folder).

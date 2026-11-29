@@ -72,6 +72,7 @@
       <p>We sent a link to <strong id="check-email-address"></strong>.
         Open it to activate your TizCat account.</p>
       <p class="muted">The link works for 48 hours. If you do not see the email in a few minutes, look in your spam or junk folder.</p>
+      <div class="turnstile" hidden></div>
       <p class="message" role="alert"></p>
       <div class="actions">
         <button id="check-resend" type="button" class="secondary">Send it again</button>
@@ -84,6 +85,7 @@
       <p class="muted">Enter your account's email address and we will send you a link to choose a new password.</p>
       <form id="forgot-form" novalidate>
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <div class="turnstile" hidden></div>
         <p class="message" role="alert"></p>
         <button type="submit">Send me a link</button>
       </form>

@@ -65,6 +65,92 @@ async function call(method, path, body) {
 
 const problem = (result) => (result.error && result.error.message) || "That did not work. Please try again.";
 
+// ---------------------------------------------------------------------------
+// The bot check (Turnstile, Cloudflare's), on the four forms anyone can send,
+// while the server has it switched on. It runs when a form is sent: most
+// people see nothing, a few are asked to tick one box. Each form has its own
+// widget, and each answer counts once.
+
+const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const widgets = new Map();    // box -> {id, used, pending}
+let checksReady = null;       // resolves to true when the check is on
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+}
+
+async function startChecks() {
+  const result = await call("GET", "/v1/account/checks");
+  if (!result.ok || !result.turnstile) {
+    return false;
+  }
+  try {
+    await loadScript(TURNSTILE);
+  } catch {
+    return true;  // blocked or offline: the form then says the check did not finish
+  }
+  for (const box of document.querySelectorAll(".turnstile")) {
+    const where = box.closest("form") || box.closest("section");
+    const entry = { id: null, used: false, pending: null };
+    const finish = (token) => {
+      const done = entry.pending;
+      entry.pending = null;
+      if (done) {
+        done(token);
+      }
+    };
+    box.hidden = false;
+    entry.id = globalThis.turnstile.render(box, {
+      sitekey: result.turnstile.siteKey,
+      execution: "execute",
+      appearance: "interaction-only",
+      "response-field": false,
+      callback: (token) => finish(token),
+      "before-interactive-callback": () => say(where, "Please tick the box below to continue.", true),
+      "error-callback": () => {
+        finish(null);
+        return true;
+      },
+      "timeout-callback": () => finish(null),
+    });
+    widgets.set(box, entry);
+  }
+  return true;
+}
+
+// A fresh answer from the check for the form (or view) `where`: "" when the
+// check is off, null when it could not be had.
+async function checkToken(where) {
+  if (!(await checksReady)) {
+    return "";
+  }
+  const box = $(".turnstile", where);
+  const entry = box && widgets.get(box);
+  if (!entry || !globalThis.turnstile) {
+    return null;
+  }
+  return new Promise((resolve) => {
+    if (entry.pending) {
+      entry.pending(null);
+    }
+    entry.pending = resolve;
+    if (entry.used) {
+      globalThis.turnstile.reset(entry.id);
+    }
+    entry.used = true;
+    globalThis.turnstile.execute(box);
+  });
+}
+
+const NO_CHECK = "The safety check did not finish. Please try again in a moment.";
+const withCheck = (body, token) => (token ? { ...body, turnstile: token } : body);
+
 // TizCat Services answers only inside TizCat (externally_connectable).
 function services(message) {
   return new Promise((resolve) => {
@@ -133,10 +219,15 @@ async function signup(form) {
     return;
   }
   say(form, "Securing your password...", true);
-  const keys = await accountKeys(form.password.value, email);
+  const [keys, token] = await Promise.all([accountKeys(form.password.value, email), checkToken(form)]);
+  if (token === null) {
+    say(form, NO_CHECK);
+    return;
+  }
   // The account's sync key, made here and locked with the password.
   const locked = await wrapVaultKey(keys.wrapKey, newVaultKey());
-  const result = await call("POST", "/v1/account/signup", { email, authKey: keys.authKey, vaultKey: locked });
+  const result = await call("POST", "/v1/account/signup",
+    withCheck({ email, authKey: keys.authKey, vaultKey: locked }, token));
   if (!result.ok) {
     say(form, problem(result));
     return;
@@ -154,7 +245,13 @@ async function signup(form) {
 }
 
 async function resend(where, email) {
-  const result = await call("POST", "/v1/account/resend-verification", { email });
+  say(where, "One moment...", true);
+  const token = await checkToken(where);
+  if (token === null) {
+    say(where, NO_CHECK);
+    return;
+  }
+  const result = await call("POST", "/v1/account/resend-verification", withCheck({ email }, token));
   if (result.test) {
     document.body.dataset.testToken = result.test.token;
   }
@@ -190,8 +287,12 @@ async function login(form) {
     return;
   }
   say(form, "Securing your password...", true);
-  const keys = await accountKeys(password, email);
-  const result = await call("POST", "/v1/account/login", { email, authKey: keys.authKey });
+  const [keys, token] = await Promise.all([accountKeys(password, email), checkToken(form)]);
+  if (token === null) {
+    say(form, NO_CHECK);
+    return;
+  }
+  const result = await call("POST", "/v1/account/login", withCheck({ email, authKey: keys.authKey }, token));
   if (!result.ok) {
     say(form, problem(result));
     if (result.error && result.error.code === "not_verified") {
@@ -225,7 +326,13 @@ async function forgot(form) {
     say(form, "Please enter your email address.");
     return;
   }
-  const result = await call("POST", "/v1/account/forgot-password", { email });
+  say(form, "One moment...", true);
+  const token = await checkToken(form);
+  if (token === null) {
+    say(form, NO_CHECK);
+    return;
+  }
+  const result = await call("POST", "/v1/account/forgot-password", withCheck({ email }, token));
   if (result.test) {
     document.body.dataset.testToken = result.test.token;
   }
@@ -532,6 +639,7 @@ function onSubmit(id, handler) {
 }
 
 async function start() {
+  checksReady = startChecks().catch(() => false);
   onSubmit("#login-form", login);
   onSubmit("#signup-form", signup);
   onSubmit("#forgot-form", forgot);

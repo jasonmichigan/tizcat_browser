@@ -4,6 +4,7 @@
 // account, confirm the email, forgot password, the account page), served
 // with strict security headers.
 // API (/v1/account/..., on this site and through api.tizcat.com):
+//   GET    /v1/account/checks               the page's bot check: Turnstile's site key, or null when off
 //   POST   /v1/account/signup               {email, authKey, vaultKey} -> a confirmation email
 //   POST   /v1/account/verify-email         {token}  the link in that email activates the account
 //   POST   /v1/account/resend-verification  {email}
@@ -92,6 +93,7 @@ export default class AccountService extends WorkerEntrypoint {
 }
 
 const ROUTES = {
+  "GET /v1/account/checks": pageChecks,
   "POST /v1/account/signup": signup,
   "POST /v1/account/verify-email": verifyAddress,
   "POST /v1/account/resend-verification": resendVerification,
@@ -153,7 +155,7 @@ async function signup(request, env, config) {
   if (!(await limited(env.EMAIL_LIMITER, request))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
-  if (!(await turnstileOk(env, config, body.turnstile, request))) {
+  if (!(await turnstileOk(env, config, body, request))) {
     return error(403, "bot_check", "Please complete the check and try again.");
   }
   const email = normalizeEmail(body.email);
@@ -229,6 +231,9 @@ async function resendVerification(request, env, config) {
   if (!(await limited(env.EMAIL_LIMITER, request))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
+  if (!(await turnstileOk(env, config, body, request))) {
+    return error(403, "bot_check", "Please complete the check and try again.");
+  }
   // The same answer whether or not there is such an account.
   const answer = { ok: true, message: "If that address has an account waiting to be confirmed, a new link is on its way." };
   const email = normalizeEmail(body.email);
@@ -257,7 +262,7 @@ async function login(request, env, config) {
   if (!(await limited(env.LOGIN_LIMITER, request, email))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
-  if (!(await turnstileOk(env, config, body.turnstile, request))) {
+  if (!(await turnstileOk(env, config, body, request))) {
     return error(403, "bot_check", "Please complete the check and try again.");
   }
   const user = await env.DB.prepare(
@@ -302,6 +307,9 @@ async function forgotPassword(request, env, config) {
   }
   if (!(await limited(env.EMAIL_LIMITER, request))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
+  }
+  if (!(await turnstileOk(env, config, body, request))) {
+    return error(403, "bot_check", "Please complete the check and try again.");
   }
   const answer = { ok: true, message: "If there is a TizCat account with that address, a link to reset its password is on its way." };
   const email = normalizeEmail(body.email);
@@ -675,23 +683,42 @@ async function deviceFor(env, token) {
   return { deviceId: row.id, accountId: row.user_id };
 }
 
-// Turnstile (Cloudflare's free bot check), once switched on in config.json
-// with its secret set; until then every request passes.
-async function turnstileOk(env, config, token, request) {
+// What the page needs for the bot check: Turnstile's site key (public; it
+// is in every page that shows the widget) while the check is on.
+async function pageChecks(request, env, config) {
+  const siteKey = config.features.turnstile && config.turnstile && config.turnstile.siteKey;
+  return json({ ok: true, turnstile: siteKey ? { siteKey } : null });
+}
+
+// Turnstile (Cloudflare's free bot check) on the four forms that anyone can
+// send: create an account, log in, forgot password, send the link again.
+// Only while switched on in config.json; until then every request passes.
+// The automated tests (a test address with the tests' secret) skip it, as
+// no browser solves it for them. A token counts once, and only from this
+// site.
+async function turnstileOk(env, config, body, request) {
   if (!config.features.turnstile) {
     return true;
   }
-  if (!token || !env.TURNSTILE_SECRET) {
+  if (normalizeEmail(body.email || "").endsWith(TEST_DOMAIN) && testCaller(request, env)) {
+    return true;
+  }
+  if (!body.turnstile || !env.TURNSTILE_SECRET) {
     return false;
   }
   const form = new FormData();
   form.append("secret", env.TURNSTILE_SECRET);
-  form.append("response", token);
+  form.append("response", body.turnstile);
   form.append("remoteip", request.headers.get("cf-connecting-ip") || "");
-  const answer = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  const result = await answer.json().catch(() => ({}));
-  return result.success === true;
+  try {
+    const answer = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+    });
+    const result = await answer.json();
+    return result.success === true && result.hostname === new URL(ORIGIN).hostname;
+  } catch (e) {
+    console.error("turnstile", e && e.message);
+    return false;
+  }
 }

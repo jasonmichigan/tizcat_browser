@@ -5,9 +5,12 @@
     "rewards": true,
     "ntpSponsored": true,
     "notificationAds": true,
-    "turnstile": false,
+    "turnstile": true,
     "email": true,
     "sync": true
+  },
+  "turnstile": {
+    "siteKey": "0x4AAAAAAGX5wgd-ZJXcdUQO"
   },
   "email": {
     "provider": "resend",

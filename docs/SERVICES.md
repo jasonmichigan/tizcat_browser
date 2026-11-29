@@ -264,9 +264,14 @@ Not free:
   a month with 3,000 emails). The free way is an outside sender (Resend or
   Brevo, above). Until one is set up, only the team's verified addresses
   can complete sign-up.
-- **Turnstile** (`turnstile: false`): Cloudflare's bot check is free; it
-  needs a widget made in the dashboard and its secret set (`TURNSTILE_SECRET`)
-  before it is switched on. The code is in place.
+- **Turnstile** (`turnstile: true` since 2026-11-28): Cloudflare's free bot
+  check on sign-up, log-in, forgot password and send-the-link-again. The
+  widget is "TizCat accounts" in the dashboard; its site key is in
+  `config.json` (`turnstile.siteKey`, public) and its secret is the account
+  part's `TURNSTILE_SECRET` (a copy in `secrets.json`). The page asks
+  `GET /v1/account/checks` whether it is on, so `turnstile: false` plus
+  `deploy.ps1 config` turns it off again with no deploy. The automated
+  tests (test addresses with the tests' secret) skip it.
 
 ## Placeholders, for later
 
