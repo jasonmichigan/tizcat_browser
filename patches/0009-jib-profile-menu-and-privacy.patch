@@ -1,0 +1,775 @@
+diff --git a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+index 28f49b3..401baf4 100644
+--- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
+@@ -342,6 +342,11 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
+       customize_color_scheme_mode::mojom::
+           CustomizeColorSchemeModeHandlerFactory,
+       CustomizeChromeUI
++#if !BUILDFLAG(IS_CHROMEOS)
++      // Jib: Mode when adding a profile.
++      ,
++      ProfileCustomizationUI
++#endif  // !BUILDFLAG(IS_CHROMEOS)
+ #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+       ,
+       FeatureShowcaseUI
+diff --git a/chrome/browser/extensions/api/settings_private/prefs_util.cc b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+index faea6fe..d75635e 100644
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
++#include "chrome/common/tizcat_privacy.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+@@ -498,6 +499,13 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
+   (*s_allowlist)[::commerce::kPriceEmailNotificationsEnabled] =
+       settings_api::PrefType::kBoolean;
+ 
++  // Jib: TizCat's Data collection page.
++  (*s_allowlist)[tizcat::kProductAnalyticsEnabled] =
++      settings_api::PrefType::kBoolean;
++  (*s_allowlist)[tizcat::kUsagePingEnabled] = settings_api::PrefType::kBoolean;
++  (*s_allowlist)[tizcat::kCrashReportsEnabled] =
++      settings_api::PrefType::kBoolean;
++
+   // Languages page
+   (*s_allowlist)[spellcheck::prefs::kSpellCheckEnable] =
+       settings_api::PrefType::kBoolean;
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index 334da9a..ee8d3fa 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -105,6 +105,7 @@
+ #include "chrome/browser/updates/announcement_notification/announcement_notification_service.h"
+ #include "chrome/browser/webauthn/webauthn_pref_names.h"
+ #include "chrome/common/buildflags.h"
++#include "chrome/common/tizcat_privacy.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/secure_origin_allowlist.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+@@ -1656,6 +1657,12 @@ std::string GetCountry() {
+ }
+ 
+ void RegisterLocalState(PrefRegistrySimple* registry) {
++  // Jib: TizCat's data-collection choices (tizcat_privacy.h): what TizCat
++  // may send once these features exist. Nothing is sent yet; all off.
++  registry->RegisterBooleanPref(tizcat::kProductAnalyticsEnabled, false);
++  registry->RegisterBooleanPref(tizcat::kUsagePingEnabled, false);
++  registry->RegisterBooleanPref(tizcat::kCrashReportsEnabled, false);
++
+   // Call outs to individual subsystems that register Local State (browser-wide)
+   // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please
+   // keep this list alphabetized.
+@@ -2709,6 +2716,10 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
+   // BEGIN_MIGRATE_OBSOLETE_PROFILE_PREFS
+   // Please don't delete the preceding line. It is used by PRESUBMIT.py.
+ 
++  // Jib: "Make searches and browsing better" (the addresses of pages sent to
++  // Google) is gone from TizCat; anyone who had turned it on has it off.
++  profile_prefs->ClearPref("url_keyed_anonymized_data_collection.enabled");
++
+ #if !BUILDFLAG(IS_ANDROID)
+   // Added 08/2024, but DO NOT REMOVE after the usual year.
+   // TODO(crbug.com/356148174): Remove once kMoveThemePrefsToSpecifics has been
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+index 5d0d9d5..3fec113 100644
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -359,6 +359,8 @@ build_webui("build") {
+     "people_page/sync_encryption_options.ts",
+     "people_page/sync_page.html.ts",
+     "people_page/sync_page.ts",
++    "privacy_page/data_collection_page.html.ts",
++    "privacy_page/data_collection_page.ts",
+     "privacy_page/do_not_track_toggle.html.ts",
+     "privacy_page/do_not_track_toggle.ts",
+     "privacy_page/hats_browser_proxy.ts",
+diff --git a/chrome/browser/resources/settings/lazy_load.ts b/chrome/browser/resources/settings/lazy_load.ts
+index d026a26..7dacced 100644
+--- a/chrome/browser/resources/settings/lazy_load.ts
++++ b/chrome/browser/resources/settings/lazy_load.ts
+@@ -27,6 +27,7 @@ import './clear_browsing_data_dialog/clear_browsing_data_dialog.js';
+ import './clear_browsing_data_dialog/clear_browsing_data_time_picker.js';
+ import './glic_page/glic_login_permissions_page.js';
+ import './privacy_page/cookies_page.js';
++import './privacy_page/data_collection_page.js';
+ import './privacy_page/privacy_guide/privacy_guide_dialog.js';
+ import './privacy_page/privacy_guide/privacy_guide_page.js';
+ import './privacy_page/security/security_keys_subpage.js';
+@@ -257,6 +258,7 @@ export {SettingsSyncEncryptionOptionsElement} from './people_page/sync_encryptio
+ export {SettingsSyncPageElement} from './people_page/sync_page.js';
+ export {NetworkPredictionOptions} from './performance_page/constants.js';
+ export {SettingsCookiesPageElement} from './privacy_page/cookies_page.js';
++export {SettingsDataCollectionPageElement} from './privacy_page/data_collection_page.js';
+ export {SettingsDoNotTrackToggleElement} from './privacy_page/do_not_track_toggle.js';
+ export {SettingsPersonalizationOptionsElement} from './privacy_page/personalization_options.js';
+ export {PrivacyGuideStep} from './privacy_page/privacy_guide/constants.js';
+diff --git b/chrome/browser/resources/settings/privacy_page/data_collection_page.html.ts b/chrome/browser/resources/settings/privacy_page/data_collection_page.html.ts
+new file mode 100644
+index 0000000..2214454
+--- /dev/null
++++ b/chrome/browser/resources/settings/privacy_page/data_collection_page.html.ts
+@@ -0,0 +1,42 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import {html} from '//resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsDataCollectionPageElement} from './data_collection_page.js';
++
++// Jib: TizCat's Data collection page (TizCat://settings/dataCollection).
++export function getHtml(this: SettingsDataCollectionPageElement) {
++  return html`<!--_html_template_start_-->
++<settings-subpage page-title="Data collection"
++    route-path="${this.routePath}">
++  <div class="cr-row first">
++    <div class="secondary">
++      TizCat does not collect any of this yet. These switches are off, and
++      they decide what TizCat may send once these features exist.
++    </div>
++  </div>
++  <settings-toggle-button id="productAnalyticsToggle" class="hr"
++      pref-key="tizcat.data_collection.product_analytics"
++      label="Help improve TizCat's features and performance"
++      sub-label="Send anonymous statistics about how TizCat is used. Coming soon: nothing is sent yet.">
++  </settings-toggle-button>
++  <settings-toggle-button id="usagePingToggle" class="hr"
++      pref-key="tizcat.data_collection.usage_ping"
++      label="Send a daily usage ping"
++      sub-label="Tell TizCat once a day that this copy is in use, so active copies can be counted. Coming soon: nothing is sent yet.">
++  </settings-toggle-button>
++  <settings-toggle-button id="crashReportsToggle" class="hr"
++      pref-key="tizcat.data_collection.crash_reports"
++      label="Send crash and diagnostic reports"
++      sub-label="Send a report when TizCat crashes, to help fix it. Coming soon: nothing is sent yet.">
++  </settings-toggle-button>
++  <settings-toggle-button id="searchSuggestToggle" class="hr"
++      pref-key="search.suggest_enabled"
++      label="$i18n{searchSuggestPref}"
++      sub-label="$i18n{searchSuggestPrefDesc}">
++  </settings-toggle-button>
++</settings-subpage>
++<!--_html_template_end_-->`;
++}
+diff --git b/chrome/browser/resources/settings/privacy_page/data_collection_page.ts b/chrome/browser/resources/settings/privacy_page/data_collection_page.ts
+new file mode 100644
+index 0000000..54c1c46
+--- /dev/null
++++ b/chrome/browser/resources/settings/privacy_page/data_collection_page.ts
+@@ -0,0 +1,49 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++/**
++ * @fileoverview
++ * Jib: 'settings-data-collection-page' holds TizCat's own data-collection
++ * choices, in place of Chrome's Google services: what TizCat may send once
++ * these features exist. Nothing is sent yet, and every switch starts off
++ * (chrome/common/tizcat_privacy.h). The words are written here in English: a
++ * new string resource would rebuild most of TizCat.
++ */
++import '../controls/settings_toggle_button.js';
++import '../settings_page/settings_subpage.js';
++
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
++import {getCss as getSettingsSharedCss} from '../settings_shared_lit.css.js';
++
++import {getHtml} from './data_collection_page.html.js';
++
++const SettingsDataCollectionPageElementBase = SettingsViewMixinLit(CrLitElement);
++
++export class SettingsDataCollectionPageElement extends
++    SettingsDataCollectionPageElementBase {
++  static get is() {
++    return 'settings-data-collection-page';
++  }
++
++  static override get styles() {
++    return [
++      getSettingsSharedCss(),
++    ];
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-data-collection-page': SettingsDataCollectionPageElement;
++  }
++}
++
++customElements.define(
++    SettingsDataCollectionPageElement.is, SettingsDataCollectionPageElement);
+diff --git a/chrome/browser/resources/settings/privacy_page/personalization_options.html b/chrome/browser/resources/settings/privacy_page/personalization_options.html
+index 055d736..b5bfc4c 100644
+--- a/chrome/browser/resources/settings/privacy_page/personalization_options.html
++++ b/chrome/browser/resources/settings/privacy_page/personalization_options.html
+@@ -88,7 +88,8 @@ import {RestartType} from '../relaunch_mixin_lit.js';
+     ` : ''}
+ </if><!-- not chromeos -->
+ </if><!-- _google_chrome -->
+-    <settings-toggle-button id="urlCollectionToggle"
++    <!-- Jib: no "Make searches and browsing better" in TizCat. -->
++    <settings-toggle-button id="urlCollectionToggle" hidden
+         class="hr"
+         pref-key="url_keyed_anonymized_data_collection.enabled"
+         label="$i18n{urlKeyedAnonymizedDataCollection}"
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_guide/privacy_guide_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_guide/privacy_guide_page.ts
+index d966e1c..3b9e373 100644
+--- a/chrome/browser/resources/settings/privacy_page/privacy_guide/privacy_guide_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_guide/privacy_guide_page.ts
+@@ -203,7 +203,8 @@ export class SettingsPrivacyGuidePageElement extends PrivacyGuideBase {
+             this.metricsBrowserProxy_.recordAction(
+                 'Settings.PrivacyGuide.BackClickMSBB');
+           },
+-          isAvailable: () => true,
++          // Jib: no "Make searches and browsing better" in TizCat.
++          isAvailable: () => false,
+         },
+       ],
+       [
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.html b/chrome/browser/resources/settings/privacy_page/privacy_page.html
+index 71101c5..e855012 100644
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html
+@@ -32,6 +32,11 @@
+         @click="${this.onCookiesClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}">
+     </cr-link-row>
++    <cr-link-row id="dataCollectionLinkRow" start-icon="cr:info-outline"
++        class="hr" label="Data collection"
++        sub-label="What TizCat may send to improve itself: all off, nothing is sent yet"
++        @click="${this.onDataCollectionClick_}"
++        role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
+     <cr-link-row id="securityLinkRow" start-icon="privacy:lock"
+         class="hr" label="$i18n{securityPageTitle}"
+         sub-label="$i18n{securityPageDescription}"
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page.ts b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+index b3ecabf..54653df 100644
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.ts
+@@ -126,6 +126,13 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
+     Router.getInstance().navigateTo(routes.COOKIES);
+   }
+ 
++  // Jib: TizCat's Data collection page.
++  protected onDataCollectionClick_() {
++    this.interactedWithPage_();
++
++    Router.getInstance().navigateTo(routes.DATA_COLLECTION);
++  }
++
+   protected onCbdDialogClose_() {
+     Router.getInstance().navigateTo(routes.CLEAR_BROWSER_DATA.parent!);
+ 
+@@ -224,6 +231,10 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
+       map.set(routes.PRIVACY_GUIDE.path, '#privacyGuideLinkRow');
+     }
+ 
++    if (routes.DATA_COLLECTION) {
++      map.set(routes.DATA_COLLECTION.path, '#dataCollectionLinkRow');
++    }
++
+     if (routes.SECURITY) {
+       map.set(routes.SECURITY.path, '#securityLinkRow');
+     }
+@@ -242,6 +253,9 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
+       case 'cookies':
+         triggerId = 'thirdPartyCookiesLinkRow';
+         break;
++      case 'dataCollection':
++        triggerId = 'dataCollectionLinkRow';
++        break;
+       case 'security':
+       case 'securityKeys':
+         triggerId = 'securityLinkRow';
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.html b/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
+index 7e32733..f5e9926 100644
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.html
+@@ -58,6 +58,15 @@
+     </settings-cookies-page>
+   </template>
+ 
++  <template is="dom-if" if="[[renderView_(
++      routes_.DATA_COLLECTION, currentRoute, inSearchMode)]]"
++      update-when-false>
++    <settings-data-collection-page slot="view" id="dataCollection"
++        data-parent-view-id="privacy"
++        route-path$="[[routes_.DATA_COLLECTION.path]]">
++    </settings-data-collection-page>
++  </template>
++
+   <template is="dom-if" if="[[renderView_(
+       routes_.SECURITY, currentRoute, inSearchMode)]]" update-when-false>
+     <settings-security-page slot="view"
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+index c0abc86..509b4bb 100644
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -32,6 +32,9 @@ function addPrivacyChildRoutes(r: Partial<SettingsRoutes>) {
+ 
+   r.COOKIES = r.PRIVACY.createChild('/cookies');
+ 
++  // Jib: TizCat's own data-collection choices, in place of Google services.
++  r.DATA_COLLECTION = r.PRIVACY.createChild('/dataCollection');
++
+   if (loadTimeData.getBoolean('enableSecurityKeysSubpage')) {
+     r.SECURITY_KEYS = r.SECURITY.createChild('/securityKeys');
+   }
+@@ -167,7 +170,9 @@ function createRoutes(): SettingsRoutes {
+     r.SIGN_OUT.isNavigableDialog = true;
+     r.IMPORT_DATA = r.PEOPLE.createChild('/importData');
+     r.IMPORT_DATA.isNavigableDialog = true;
+-    r.MANAGE_PROFILE = r.PEOPLE.createChild('/manageProfile');
++    // Jib: TizCat://settings/ProfileCustomization (chrome://settings/
++    // manageProfile still leads here, see chrome_content_browser_client.cc).
++    r.MANAGE_PROFILE = r.PEOPLE.createChild('/ProfileCustomization');
+     // </if>
+ 
+     r.SYNC = r.PEOPLE.createChild('/syncSetup');
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+index bd5d595..3ac1385 100644
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -29,6 +29,7 @@ export interface SettingsRoutes {
+   COMPARE: Route;
+   CONTACT_INFO: Route;
+   COOKIES: Route;
++  DATA_COLLECTION: Route;
+   DEFAULT_BROWSER: Route;
+   DICTATION: Route;
+   DOWNLOADS: Route;
+diff --git a/chrome/browser/resources/signin/BUILD.gn b/chrome/browser/resources/signin/BUILD.gn
+index 15eead1..03147df 100644
+--- a/chrome/browser/resources/signin/BUILD.gn
++++ b/chrome/browser/resources/signin/BUILD.gn
+@@ -156,6 +156,7 @@ build_webui("build") {
+     "//third_party/lit/v3_0:build_ts",
+     "//ui/webui/resources/cr_components/color_change_listener:build_ts",
+     "//ui/webui/resources/cr_components/cr_lottie:build_ts",
++    "//ui/webui/resources/cr_components/customize_color_scheme_mode:build_ts",
+     "//ui/webui/resources/cr_components/localized_link:build_ts",
+     "//ui/webui/resources/cr_components/theme_color_picker:build_ts",
+     "//ui/webui/resources/cr_elements:build_ts",
+diff --git a/chrome/browser/resources/signin/profile_customization/profile_customization_app.css b/chrome/browser/resources/signin/profile_customization/profile_customization_app.css
+index 014c88d..ba944d1 100644
+--- a/chrome/browser/resources/signin/profile_customization/profile_customization_app.css
++++ b/chrome/browser/resources/signin/profile_customization/profile_customization_app.css
+@@ -232,6 +232,35 @@ cr-button {
+   min-width: 76px;
+ }
+ 
++/* Jib: Mode, theme color and avatar when adding a profile. */
++.tizcat-title {
++  color: var(--color-sys-on-surface-subtle);
++  font-size: 11px;
++  font-weight: 500;
++  line-height: 16px;
++  margin: 0 auto 8px auto;
++  width: 320px;
++}
++
++#modeContainer {
++  margin: 0 auto 16px auto;
++  width: 320px;
++}
++
++#inlineAvatarWrapper {
++  height: 132px;
++  margin: 0 auto 16px auto;
++  overflow-x: hidden;
++  overflow-y: auto;
++  width: 340px;
++}
++
++#inlineAvatarWrapper cr-profile-avatar-selector {
++  --avatar-size: 40px;
++  --avatar-spacing: 12px;
++  padding: 4px 0 4px 8px;
++}
++
+ #selectAvatarWrapper {
+   height: 428px;
+   margin: 0 14px;
+diff --git a/chrome/browser/resources/signin/profile_customization/profile_customization_app.html.ts b/chrome/browser/resources/signin/profile_customization/profile_customization_app.html.ts
+index 0e6e9d8..f8a726a 100644
+--- a/chrome/browser/resources/signin/profile_customization/profile_customization_app.html.ts
++++ b/chrome/browser/resources/signin/profile_customization/profile_customization_app.html.ts
+@@ -23,15 +23,6 @@ export function getHtml(this: ProfileCustomizationAppElement) {
+               <cr-icon class="icon" icon="cr:domain"></cr-icon>
+             </div>
+           ` : ''}
+-          ${this.isLocalProfileCreation_ ? html`
+-            <div class="avatar-badge">
+-              <cr-icon-button id="customizeAvatarIcon" iron-icon="cr:edit-filled"
+-                  @click="${this.onCustomizeAvatarClick_}"
+-                  title="$i18n{profileCustomizationCustomizeAvatarLabel}"
+-                  aria-label="$i18n{profileCustomizationCustomizeAvatarLabel}">
+-              </cr-icon-button>
+-            </div>
+-          ` : ''}
+         </div>
+       </div>
+ 
+@@ -58,14 +49,35 @@ export function getHtml(this: ProfileCustomizationAppElement) {
+           $i18n{controlledSettingPolicy}
+         </cr-tooltip>
+ 
++      <!-- Jib: a new profile picks its mode, theme color and avatar here. -->
++      ${this.isLocalProfileCreation_ ? html`
++        <div class="tizcat-title">$i18n{colorSchemeModeLabel}</div>
++        <div id="modeContainer">
++          <customize-color-scheme-mode></customize-color-scheme-mode>
++        </div>
++      ` : ''}
++
+       <div id="themePickerTitle"
+-          ?hidden="${!this.isRefreshedUI_}">
++          ?hidden="${!this.isRefreshedUI_ && !this.isLocalProfileCreation_}">
+         $i18n{profileCustomizationThemePickerLabel}
+       </div>
+       <div id="pickThemeContainer">
+         <cr-theme-color-picker columns="6"></cr-theme-color-picker>
+       </div>
+ 
++      ${this.isLocalProfileCreation_ ? html`
++        <div class="tizcat-title">
++          $i18n{profileCustomizationAvatarSelectionTitle}
++        </div>
++        <div id="inlineAvatarWrapper" class="custom-scrollbar">
++          <cr-profile-avatar-selector .avatars="${this.availableIcons_}"
++              .selectedAvatar="${this.selectedAvatar_}"
++              @selected-avatar-changed="${this.onInlineSelectedAvatarChanged_}"
++              columns="6">
++          </cr-profile-avatar-selector>
++        </div>
++      ` : ''}
++
+       <div class="action-container">
+         <cr-button id="doneButton" class="action-button"
+             ?disabled="${this.isDoneButtonDisabled_()}"
+diff --git a/chrome/browser/resources/signin/profile_customization/profile_customization_app.ts b/chrome/browser/resources/signin/profile_customization/profile_customization_app.ts
+index fa8fdcc..f2b88a8 100644
+--- a/chrome/browser/resources/signin/profile_customization/profile_customization_app.ts
++++ b/chrome/browser/resources/signin/profile_customization/profile_customization_app.ts
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import 'chrome://resources/cr_components/customize_color_scheme_mode/customize_color_scheme_mode.js';
+ import 'chrome://resources/cr_components/theme_color_picker/theme_color_picker.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+@@ -219,6 +220,18 @@ export class ProfileCustomizationAppElement extends
+   protected onSelectedAvatarChanged_(e: CustomEvent<{value: AvatarIcon}>) {
+     this.selectedAvatar_ = e.detail.value;
+   }
++
++  // Jib: the avatar is picked right in the dialog; a choice applies at once.
++  protected onInlineSelectedAvatarChanged_(e: CustomEvent<{value: AvatarIcon}>) {
++    const avatar = e.detail.value;
++    if (!avatar ||
++        (this.confirmedAvatar_ && avatar.index === this.confirmedAvatar_.index)) {
++      return;
++    }
++    this.selectedAvatar_ = avatar;
++    this.confirmedAvatar_ = avatar;
++    this.profileCustomizationBrowserProxy_.setAvatarIcon(avatar.index);
++  }
+ }
+ 
+ declare global {
+diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
+index 598e361..c5e64f9 100644
+--- a/chrome/browser/ui/startup/infobar_utils.cc
++++ b/chrome/browser/ui/startup/infobar_utils.cc
+@@ -253,19 +253,8 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
+   infobars::ContentInfoBarManager* infobar_manager =
+       infobars::ContentInfoBarManager::FromWebContents(web_contents);
+ 
+-  if (!google_apis::HasAPIKeyConfigured()) {
+-    if (infobars::IsInfoBarMigrated(
+-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
+-      if (auto* manager =
+-              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+-        manager->Show(
+-            tabs::TabInterface::GetFromContents(web_contents),
+-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
+-      }
+-    } else {
+-      GoogleApiKeysInfoBarDelegate::Create(infobar_manager);
+-    }
+-  }
++  // Jib: TizCat has no Google API keys on purpose, so Chromium's "Google API
++  // keys are missing" bar (GoogleApiKeysInfoBarDelegate) is not shown.
+ 
+   if (ObsoleteSystem::IsObsoleteNowOrSoon()) {
+     PrefService* local_state = g_browser_process->local_state();
+diff --git a/chrome/browser/ui/views/profiles/profile_menu_view.cc b/chrome/browser/ui/views/profiles/profile_menu_view.cc
+index 2dbce54..e569d06 100644
+--- a/chrome/browser/ui/views/profiles/profile_menu_view.cc
++++ b/chrome/browser/ui/views/profiles/profile_menu_view.cc
+@@ -52,6 +52,7 @@
+ #include "chrome/browser/ui/dialogs/browser_dialogs.h"
+ #include "chrome/browser/ui/hats/survey_config.h"
+ #include "chrome/browser/ui/managed_ui.h"
++#include "chrome/browser/ui/navigator/browser_navigator.h"
+ #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+ #include "chrome/browser/ui/passwords/ui_utils.h"
+ #include "chrome/browser/ui/profiles/profile_colors_util.h"
+@@ -70,6 +71,7 @@
+ #include "chrome/browser/user_education/user_education_service_factory.h"
+ #include "chrome/browser/webauthn/passkey_unlock_manager.h"
+ #include "chrome/browser/webauthn/passkey_unlock_manager_factory.h"
++#include "chrome/common/tizcat_privacy.h"
+ #include "chrome/common/webui_url_constants.h"
+ #include "chrome/grit/branded_strings.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -143,6 +145,15 @@ std::u16string GetSyncErrorButtonText(
+       GetSyncErrorButtonStringId(error, /*support_title_case=*/true));
+ }
+ 
++// Jib: TizCat's account page in a new tab; opened from the menu it turns
++// sync on by itself after logging in (tizcat_privacy.h).
++void OpenTizCatAccountSync(Profile* profile) {
++  NavigateParams params(profile, GURL(tizcat::kAccountSyncURL),
++                        ui::PAGE_TRANSITION_LINK);
++  params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
++  Navigate(&params);
++}
++
+ }  // namespace
+ 
+ // static
+@@ -290,7 +301,8 @@ void ProfileMenuView::OnGoogleServicesSettingsButtonClicked() {
+   if (!perform_menu_actions()) {
+     return;
+   }
+-  chrome::ShowSettingsSubPage(&browser(), chrome::kGoogleServicesSubpage);
++  // Jib: TizCat's own privacy and data-collection settings.
++  chrome::ShowSettingsSubPage(&browser(), tizcat::kDataCollectionSubPage);
+ }
+ 
+ void ProfileMenuView::OnAccountSettingsButtonClicked() {
+@@ -756,6 +768,13 @@ ProfileMenuView::GetIdentitySectionParams(const ProfileAttributesEntry& entry) {
+     case signin_util::SignedInState::kSignedOut:
+     case signin_util::SignedInState::kWebOnlySignedIn: {
+       if (!signin::CanOfferSignInForPromos(profile())) {
++        // Jib: TizCat has no Google sign-in; its own account syncs this
++        // profile instead. The menu cannot see whether sync is on (TizCat
++        // Services keeps that), so the words fit both; the page shows it.
++        params.subtitle = u"Sync this profile with your TizCat account";
++        params.button_text = u"TizCat sign-in and sync";
++        params.button_action = base::BindRepeating(
++            &OpenTizCatAccountSync, base::Unretained(&profile()));
+         break;
+       }
+       if (from_avatar_promo_) {
+@@ -1085,8 +1104,9 @@ void ProfileMenuView::MaybeBuildGoogleServicesSettingsButton() {
+   if (profile().GetPrefs()->GetBoolean(prefs::kSigninAllowed)) {
+     return;
+   }
++  // Jib: TizCat's own settings in place of Google services.
+   AddFeatureButton(
+-      l10n_util::GetStringUTF16(IDS_PROFILE_MENU_OPEN_ACCOUNT_SETTINGS),
++      u"Privacy and data collection",
+       base::BindRepeating(
+           &ProfileMenuView::OnGoogleServicesSettingsButtonClicked,
+           base::Unretained(this)),
+diff --git a/chrome/browser/ui/webui/signin/BUILD.gn b/chrome/browser/ui/webui/signin/BUILD.gn
+index 2732845..cf29c44 100644
+--- a/chrome/browser/ui/webui/signin/BUILD.gn
++++ b/chrome/browser/ui/webui/signin/BUILD.gn
+@@ -456,6 +456,7 @@ if (!is_chromeos) {
+       "//chrome/browser/ui/views/profiles:profile_management_types",
+       "//chrome/browser/ui/webui:profile_helper",
+       "//chrome/browser/ui/webui:theme_source",
++      "//chrome/browser/ui/webui/cr_components/customize_color_scheme_mode",
+       "//chrome/browser/ui/webui/cr_components/theme_color_picker:impl",
+       "//chrome/browser/ui/webui/management",
+       "//chrome/browser/ui/webui/top_chrome",
+diff --git a/chrome/browser/ui/webui/signin/profile_customization_ui.cc b/chrome/browser/ui/webui/signin/profile_customization_ui.cc
+index 7e701a7..d4a12be 100644
+--- a/chrome/browser/ui/webui/signin/profile_customization_ui.cc
++++ b/chrome/browser/ui/webui/signin/profile_customization_ui.cc
+@@ -15,6 +15,7 @@
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
+ #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
++#include "chrome/browser/ui/webui/cr_components/customize_color_scheme_mode/customize_color_scheme_mode_handler.h"
+ #include "chrome/browser/ui/webui/cr_components/theme_color_picker/theme_color_picker_handler.h"
+ #include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
+ #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
+@@ -101,6 +102,13 @@ ProfileCustomizationUI::ProfileCustomizationUI(content::WebUI* web_ui)
+       {"managedColorsBody", IDS_NTP_THEME_MANAGED_DIALOG_BODY},
+       {"managedColorsTitle", IDS_NTP_THEME_MANAGED_DIALOG_TITLE},
+       {"ok", IDS_OK},
++
++      // Jib: customize-color-scheme-mode strings (Light, Dark, Device).
++      {"colorSchemeModeLabel",
++       IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_GROUP_LABEL},
++      {"lightMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_LIGHT_LABEL},
++      {"darkMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_DARK_LABEL},
++      {"systemMode", IDS_NTP_CUSTOMIZE_CHROME_COLOR_SCHEME_MODE_SYSTEM_LABEL},
+   };
+   source->AddLocalizedStrings(kLocalizedStrings);
+ 
+@@ -153,6 +161,15 @@ void ProfileCustomizationUI::BindInterface(
+       std::move(pending_receiver));
+ }
+ 
++void ProfileCustomizationUI::BindInterface(
++    mojo::PendingReceiver<customize_color_scheme_mode::mojom::
++                              CustomizeColorSchemeModeHandlerFactory>
++        pending_receiver) {
++  customize_color_scheme_mode_handler_factory_receiver_.reset();
++  customize_color_scheme_mode_handler_factory_receiver_.Bind(
++      std::move(pending_receiver));
++}
++
+ ProfileCustomizationHandler*
+ ProfileCustomizationUI::GetProfileCustomizationHandlerForTesting() {
+   return profile_customization_handler_;
+@@ -170,4 +187,16 @@ void ProfileCustomizationUI::CreateThemeColorPickerHandler(
+       web_ui()->GetWebContents());
+ }
+ 
++void ProfileCustomizationUI::CreateCustomizeColorSchemeModeHandler(
++    mojo::PendingRemote<
++        customize_color_scheme_mode::mojom::CustomizeColorSchemeModeClient>
++        client,
++    mojo::PendingReceiver<
++        customize_color_scheme_mode::mojom::CustomizeColorSchemeModeHandler>
++        handler) {
++  customize_color_scheme_mode_handler_ =
++      std::make_unique<CustomizeColorSchemeModeHandler>(
++          std::move(client), std::move(handler), Profile::FromWebUI(web_ui()));
++}
++
+ WEB_UI_CONTROLLER_TYPE_IMPL(ProfileCustomizationUI)
+diff --git a/chrome/browser/ui/webui/signin/profile_customization_ui.h b/chrome/browser/ui/webui/signin/profile_customization_ui.h
+index 2256b8e..d56b95c 100644
+--- a/chrome/browser/ui/webui/signin/profile_customization_ui.h
++++ b/chrome/browser/ui/webui/signin/profile_customization_ui.h
+@@ -11,6 +11,7 @@
+ #include "mojo/public/cpp/bindings/pending_remote.h"
+ #include "mojo/public/cpp/bindings/receiver.h"
+ #include "ui/webui/mojo_web_ui_controller.h"
++#include "ui/webui/resources/cr_components/customize_color_scheme_mode/customize_color_scheme_mode.mojom.h"
+ #include "ui/webui/resources/cr_components/theme_color_picker/theme_color_picker.mojom.h"
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+@@ -23,6 +24,7 @@ namespace content {
+ class WebUI;
+ }
+ 
++class CustomizeColorSchemeModeHandler;
+ class ThemeColorPickerHandler;
+ 
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+@@ -37,12 +39,16 @@ class ProfileCustomizationUIConfig
+ };
+ #endif  //  !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ 
+-// This WebUI uses mojo for the color picker element.
++// This WebUI uses mojo for the color picker element (Jib: and for the
++// Light/Dark/Device control, so a new profile picks its mode up front).
+ class ProfileCustomizationUI
+     : public ui::MojoWebUIController,
+-      public theme_color_picker::mojom::ThemeColorPickerHandlerFactory {
++      public theme_color_picker::mojom::ThemeColorPickerHandlerFactory,
++      public customize_color_scheme_mode::mojom::
++          CustomizeColorSchemeModeHandlerFactory {
+  public:
+-  static constexpr int kPreferredHeight = 570;
++  // Jib: taller than Chromium's 570, for Mode, theme color and avatar.
++  static constexpr int kPreferredHeight = 780;
+   static constexpr int kPreferredWidth = 512;
+ 
+   explicit ProfileCustomizationUI(content::WebUI* web_ui);
+@@ -63,6 +69,12 @@ class ProfileCustomizationUI
+                      theme_color_picker::mojom::ThemeColorPickerHandlerFactory>
+                          pending_receiver);
+ 
++  // Jib: binds the Light/Dark/Device control's handler factory.
++  void BindInterface(
++      mojo::PendingReceiver<customize_color_scheme_mode::mojom::
++                                CustomizeColorSchemeModeHandlerFactory>
++          pending_receiver);
++
+   // Allows tests to trigger page events.
+   ProfileCustomizationHandler* GetProfileCustomizationHandlerForTesting();
+ 
+@@ -78,6 +90,21 @@ class ProfileCustomizationUI
+   mojo::Receiver<theme_color_picker::mojom::ThemeColorPickerHandlerFactory>
+       theme_color_picker_handler_factory_receiver_{this};
+ 
++  // customize_color_scheme_mode::mojom::CustomizeColorSchemeModeHandlerFactory:
++  void CreateCustomizeColorSchemeModeHandler(
++      mojo::PendingRemote<
++          customize_color_scheme_mode::mojom::CustomizeColorSchemeModeClient>
++          client,
++      mojo::PendingReceiver<
++          customize_color_scheme_mode::mojom::CustomizeColorSchemeModeHandler>
++          handler) override;
++
++  std::unique_ptr<CustomizeColorSchemeModeHandler>
++      customize_color_scheme_mode_handler_;
++  mojo::Receiver<customize_color_scheme_mode::mojom::
++                     CustomizeColorSchemeModeHandlerFactory>
++      customize_color_scheme_mode_handler_factory_receiver_{this};
++
+   // Stored for tests.
+   raw_ptr<ProfileCustomizationHandler> profile_customization_handler_ = nullptr;
+ 
+diff --git b/chrome/common/tizcat_privacy.h b/chrome/common/tizcat_privacy.h
+new file mode 100644
+index 0000000..7b1b369
+--- /dev/null
++++ b/chrome/common/tizcat_privacy.h
+@@ -0,0 +1,32 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_COMMON_TIZCAT_PRIVACY_H_
++#define CHROME_COMMON_TIZCAT_PRIVACY_H_
++
++// Jib: TizCat's own account and data-collection settings, in place of
++// Chrome's Google services.
++namespace tizcat {
++
++// Settings > Privacy and security > Data collection, at
++// TizCat://settings/dataCollection.
++inline constexpr char kDataCollectionSubPage[] = "dataCollection";
++
++// What TizCat may send once these features exist; nothing is sent yet.
++// Browser-wide (local state), as Brave keeps its own, and off by default.
++inline constexpr char kProductAnalyticsEnabled[] =
++    "tizcat.data_collection.product_analytics";
++inline constexpr char kUsagePingEnabled[] =
++    "tizcat.data_collection.usage_ping";
++inline constexpr char kCrashReportsEnabled[] =
++    "tizcat.data_collection.crash_reports";
++
++// The profile menu's "TizCat sign-in and sync" button: TizCat's account
++// page, which turns sync on by itself after logging in (#sync), or shows
++// that it is on. tizcat.com/go/ links are set on TizCat's server.
++inline constexpr char kAccountSyncURL[] = "https://tizcat.com/go/account#sync";
++
++}  // namespace tizcat
++
++#endif  // CHROME_COMMON_TIZCAT_PRIVACY_H_

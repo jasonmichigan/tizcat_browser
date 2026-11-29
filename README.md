@@ -132,6 +132,15 @@ About text in `patches\0004`, then apply and build.
   - `0007`: TizCat loads every module in `modules\` (from beside
     chrome.exe), so modules change or arrive without a rebuild; a module's
     toolbar button is pinned the first time it arrives in a profile.
+  - `0008`: TizCat's own pages read `TizCat://` (typed, shown, copied and
+    suggested), the way Brave shows brave://; underneath they stay chrome://
+    pages. Customize profile is at TizCat://settings/ProfileCustomization.
+  - `0009`: the profile menu's "TizCat sign-in and sync" button (TizCat's
+    account page, which turns sync on after logging in) and "Privacy and
+    data collection" row; the Data collection settings page (TizCat's own
+    switches, all off, nothing sent yet) in place of Google services; no
+    "Make searches and browsing better"; no "Google API keys are missing"
+    bar; Mode, theme color and avatar when adding a profile.
 - `build\args.gn`: the build settings, including speed: profile-guided
   optimization with Chrome's own profile for this version (since
   2026-11-18), and Chromium's developer checks off, as in Chrome and Brave
