@@ -14,7 +14,7 @@ here. The click-by-click guide these steps come from is
 | Cloudflare | tizcat.com on the Free plan; 7 Workers live; Email Routing still receives hamid@ and ramona@ and forwards to Gmail; no Turnstile widget; Zero Trust (Access) not turned on |
 | Resend | tizcat.com **Verified**; sends TizCat's account emails; 4 emails sent so far, all delivered |
 | Zoho | A personal Zoho mailbox (an @zohomail.com address) exists and works. tizcat.com is **not connected** to Zoho, by choice for now (2026-11-28): mail stays in Gmail until TizCat grows |
-| TizCat accounts | Sign-up works end to end. Hamid's account is hamid@tizcat.com (2026-11-29 03:21 UTC); his TizCat is linked to it and syncs |
+| TizCat accounts | Sign-up works end to end. hamid@tizcat.com: his TizCat is linked and syncs (a bookmark test passed). ramona@tizcat.com: made and confirmed, no browser yet |
 
 ## Cloudflare
 
@@ -76,6 +76,8 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 |---|---|
 | Account with hamid@tizcat.com | Made 2026-11-29 03:21 UTC (22:21 on November 28, Boston time), confirmed 03:22, current password format |
 | TizCat browser linked to it | "TizCat on Windows", linked 03:24 UTC. First sync 03:24: bookmarks, settings, TizCat (Rewards and New Tab choices) and JibWallet, each stored encrypted (checked 03:26). It syncs every 15 minutes, and half a minute after a bookmark or a synced setting changes |
+| Live sync test | A bookmark added at 03:32 UTC reached the server 03:32:47 (bookmarks version +1, a little larger); checked 03:35 |
+| Account with ramona@tizcat.com | Made 2026-11-29 03:33 UTC, confirmed 03:34 (the email reached her Gmail through the forward in seconds); no browser linked yet: that happens in a TizCat on her own computer |
 | Account with the Zoho address | Made 2026-11-28 15:25 UTC, confirmed 15:26; no browser linked. Not needed any more; it can be deleted from account.tizcat.com |
 | Older Yahoo account (2026-11-20) | Old password format, never confirmed; signing up again with that address replaces it |
 | Keys form (`%LOCALAPPDATA%\TizCatServer\new-keys.txt`) | All 15 slots empty: no Turnstile, Access, Google, Microsoft, GitHub, LinkedIn or Facebook keys handed over yet |
