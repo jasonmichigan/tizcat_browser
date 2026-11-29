@@ -14,7 +14,7 @@ here. The click-by-click guide these steps come from is
 | Cloudflare | tizcat.com on the Free plan; 7 Workers live; Email Routing still receives hamid@ and ramona@ and forwards to Gmail; no Turnstile widget; Zero Trust (Access) not turned on |
 | Resend | tizcat.com **Verified**; sends TizCat's account emails; 4 emails sent so far, all delivered |
 | Zoho | A personal Zoho mailbox (an @zohomail.com address) exists and works. tizcat.com is **not connected** to Zoho, by choice for now (2026-11-28): mail stays in Gmail until TizCat grows |
-| TizCat accounts | Sign-up works end to end: an account made with the Zoho address on 2026-11-28 got its email and was confirmed a minute later |
+| TizCat accounts | Sign-up works end to end. Hamid's account is hamid@tizcat.com (2026-11-29 03:21 UTC); his TizCat is linked to it and syncs |
 
 ## Cloudflare
 
@@ -58,7 +58,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | Plan or subscription | None bought. Decided 2026-11-28: tizcat.com mail stays in the founders' Gmail for now; Zoho comes when TizCat grows (Forever Free where offered, a small box below the paid plans on zoho.com/mail/zohomail-pricing.html; otherwise Mail Lite 5 GB) |
 | Zoho CRM edition and users |  |
 | tizcat.com added in the Admin Console | No |
-| Mailboxes made | None. hamid@ and ramona@ forward to the founders' Gmail accounts; sending as tizcat.com is Thunderbird through Resend (`visuals\emails_1.docx`, Part 2B) |
+| Mailboxes made | None. hamid@ and ramona@ forward to the founders' Gmail accounts; sending as tizcat.com is the Gmail website through Resend (`visuals\emails_1.docx`, Part 2B) |
 
 ## Sending as tizcat.com, for now (decided 2026-11-28)
 
@@ -67,15 +67,16 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | Receiving | Cloudflare Email Routing: hamid@ and ramona@ accepted, unknown addresses refused (checked 2026-11-28 without sending) |
 | Sending | Gmail website, "Send mail as" through smtp.resend.com (port 465, SSL, user name resend), one key per founder. Both confirmed by Google 2026-11-29 (00:33 and 00:39 UTC) and both first tests delivered (00:35 and 00:40 UTC). A stopgap: Google removes "Send as" for outside addresses in January 2027, then Zoho (Parts 3 to 6) or a mail program |
 | Keys | One Resend key each, sending only, tizcat.com only (`hamid-mail-thunderbird`, `ramona-mail-thunderbird`, made 2026-11-28); both logged in to smtp.resend.com successfully; kept in `%LOCALAPPDATA%\TizCatServer\mail-keys.txt` until saved |
-| Why not Gmail's "Send mail as" | Google ends it for outside addresses in January 2027 and may already refuse new setups (support.google.com/mail/answer/17101213) |
+| How long it lasts | Google ends "Send mail as" for outside addresses in January 2027 (support.google.com/mail/answer/17101213); Zoho (Appendix A of the guide) before then |
 | Limit | The founders' emails share Resend's free 100 a day and 3,000 a month with TizCat's account emails |
 
 ## TizCat accounts
 
 | Item | State |
 |---|---|
-| Account with the Zoho address | Made 2026-11-28 15:25 UTC, confirmed 15:26, current password format; signed in on account.tizcat.com |
-| TizCat browser linked to it | None yet, so sync is not on (Part 8, Step 8.2: log in from TizCat and click **Turn on sync**) |
+| Account with hamid@tizcat.com | Made 2026-11-29 03:21 UTC (22:21 on November 28, Boston time), confirmed 03:22, current password format |
+| TizCat browser linked to it | "TizCat on Windows", linked 03:24 UTC. First sync 03:24: bookmarks, settings, TizCat (Rewards and New Tab choices) and JibWallet, each stored encrypted (checked 03:26). It syncs every 15 minutes, and half a minute after a bookmark or a synced setting changes |
+| Account with the Zoho address | Made 2026-11-28 15:25 UTC, confirmed 15:26; no browser linked. Not needed any more; it can be deleted from account.tizcat.com |
 | Older Yahoo account (2026-11-20) | Old password format, never confirmed; signing up again with that address replaces it |
 | Keys form (`%LOCALAPPDATA%\TizCatServer\new-keys.txt`) | All 15 slots empty: no Turnstile, Access, Google, Microsoft, GitHub, LinkedIn or Facebook keys handed over yet |
 
@@ -91,7 +92,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | 5. Ramona's first login | Later, with Zoho |
 | 6. Two-step sign-in | Later, with Zoho; Part 2B.6 covers the Gmail accounts now |
 | 7. Accounts plan and choices | Done 2026-11-28: every recommendation kept (`ACCOUNTS_PLAN.md` section 10); the payment provider waits for prices |
-| 8. Connect your TizCat | 8.1 done (account made and confirmed); 8.2 and 8.3 not yet |
+| 8. Connect your TizCat | Done 2026-11-28: account hamid@tizcat.com, sync on, first upload stored. 8.3 (a second TizCat) when there is one |
 | 9. Turnstile | Not started |
 | 10. Cloudflare Access for the admin page | Not started |
 | 11. Google, Microsoft, GitHub sign-in | No keys handed over (developer apps may exist but are not visible here) |
@@ -99,11 +100,8 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 
 ## Next, in order
 
-1. Part 2B: Thunderbird on both computers, a first email as tizcat.com,
-   2-Step Verification on both Gmail accounts.
-2. Part 8.2: connect the TizCat browser to the account and turn on sync.
-3. Part 9 (Turnstile), then Part 10 (Access), then Part 11 (sign-in apps).
-4. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
+1. Part 9 (Turnstile), then Part 10 (Access), then Part 11 (sign-in apps).
+2. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
    turned off, Zoho's three MX records and the SPF record
    `v=spf1 include:zohomail.com ~all` go in at tizcat.com; Resend keeps
    working, since its own SPF sits on `send.tizcat.com`.
