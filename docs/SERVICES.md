@@ -266,6 +266,10 @@ Not free:
   can complete sign-up.
 - **Turnstile** (`turnstile: true` since 2026-11-28): Cloudflare's free bot
   check on sign-up, log-in, forgot password and send-the-link-again. The
+  sign-up form shows Cloudflare's widget (since 2026-11-29, by the
+  founders' choice: people can see the site is protected); it checks as
+  soon as the form appears and usually ticks itself. The other three run
+  it invisibly when the form is sent. The
   widget is "TizCat accounts" in the dashboard; its site key is in
   `config.json` (`turnstile.siteKey`, public) and its secret is the account
   part's `TURNSTILE_SECRET` (a copy in `secrets.json`). The page asks

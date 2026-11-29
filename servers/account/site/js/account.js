@@ -31,6 +31,9 @@ function show(view) {
   for (const v of views) {
     $(`#view-${v}`).hidden = v !== view;
   }
+  if (checksReady) {
+    checksReady.then((on) => on && renderShown());
+  }
   const focus = $(`#view-${view} input`);
   if (focus && view !== "account") {
     focus.focus();
@@ -67,12 +70,14 @@ const problem = (result) => (result.error && result.error.message) || "That did 
 
 // ---------------------------------------------------------------------------
 // The bot check (Turnstile, Cloudflare's), on the four forms anyone can send,
-// while the server has it switched on. It runs when a form is sent: most
-// people see nothing, a few are asked to tick one box. Each form has its own
-// widget, and each answer counts once.
+// while the server has it switched on. On log-in, forgot password and send
+// again it runs when the form is sent: most people see nothing, a few are
+// asked to tick one box. On sign-up (data-visible) Cloudflare's widget shows
+// and checks as soon as the form appears, so it is usually ticked before the
+// form is filled in. Each form has its own widget; each answer counts once.
 
 const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-const widgets = new Map();    // box -> {id, used, pending}
+const widgets = new Map();    // box -> {id, used, pending, visible, token, render}
 let checksReady = null;       // resolves to true when the check is on
 let knownBrowser = false;     // an account remembers this browser: log-in tries without the check first
 
@@ -97,9 +102,11 @@ async function startChecks() {
   } catch {
     return true;  // blocked or offline: the form then says the check did not finish
   }
+  const siteKey = result.turnstile.siteKey;
   for (const box of document.querySelectorAll(".turnstile")) {
     const where = box.closest("form") || box.closest("section");
-    const entry = { id: null, used: false, pending: null };
+    const visible = box.hasAttribute("data-visible");
+    const entry = { id: null, used: false, pending: null, visible, token: "", render: null };
     const finish = (token) => {
       const done = entry.pending;
       entry.pending = null;
@@ -108,22 +115,71 @@ async function startChecks() {
       }
     };
     box.hidden = false;
-    entry.id = globalThis.turnstile.render(box, {
-      sitekey: result.turnstile.siteKey,
-      execution: "execute",
-      appearance: "interaction-only",
-      "response-field": false,
-      callback: (token) => finish(token),
-      "before-interactive-callback": () => say(where, "Please tick the box above to continue.", true),
-      "error-callback": () => {
-        finish(null);
-        return true;
-      },
-      "timeout-callback": () => finish(null),
-    });
+    if (visible) {
+      // Shown, and checking as soon as its form is on screen; a new answer
+      // comes by itself after each use and when one grows old.
+      entry.render = () => {
+        entry.id = globalThis.turnstile.render(box, {
+          sitekey: siteKey,
+          theme: "auto",
+          size: "flexible",
+          "refresh-expired": "auto",
+          "response-field": false,
+          callback: (token) => {
+            if (entry.pending) {
+              finish(token);
+              useUp(entry);
+            } else {
+              entry.token = token;
+            }
+          },
+          "expired-callback": () => {
+            entry.token = "";
+          },
+          "error-callback": () => {
+            entry.token = "";
+            finish(null);
+            return true;
+          },
+          "timeout-callback": () => {
+            entry.token = "";
+          },
+        });
+      };
+    } else {
+      entry.id = globalThis.turnstile.render(box, {
+        sitekey: siteKey,
+        execution: "execute",
+        appearance: "interaction-only",
+        "response-field": false,
+        callback: (token) => finish(token),
+        "before-interactive-callback": () => say(where, "Please tick the box above to continue.", true),
+        "error-callback": () => {
+          finish(null);
+          return true;
+        },
+        "timeout-callback": () => finish(null),
+      });
+    }
     widgets.set(box, entry);
   }
+  renderShown();
   return true;
+}
+
+// Shows the visible widgets whose form is on screen (once each).
+function renderShown() {
+  for (const [box, entry] of widgets) {
+    if (entry.render && entry.id === null && box.offsetParent !== null) {
+      entry.render();
+    }
+  }
+}
+
+// An answer counts once: the widget starts on the next one right away.
+function useUp(entry) {
+  entry.token = "";
+  setTimeout(() => globalThis.turnstile.reset(entry.id), 0);
 }
 
 // A fresh answer from the check for the form (or view) `where`: "" when the
@@ -136,6 +192,24 @@ async function checkToken(where) {
   const entry = box && widgets.get(box);
   if (!entry || !globalThis.turnstile) {
     return null;
+  }
+  if (entry.visible) {
+    if (entry.id === null) {
+      renderShown();
+    }
+    if (entry.token) {
+      const token = entry.token;
+      useUp(entry);
+      return token;
+    }
+    // Not ticked yet: the answer is used as soon as it comes.
+    say(where, "Please wait for the check above to finish, or tick its box.", true);
+    return new Promise((resolve) => {
+      if (entry.pending) {
+        entry.pending(null);
+      }
+      entry.pending = resolve;
+    });
   }
   return new Promise((resolve) => {
     if (entry.pending) {
