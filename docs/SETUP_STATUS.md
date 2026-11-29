@@ -65,7 +65,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | Item | State |
 |---|---|
 | Receiving | Cloudflare Email Routing: hamid@ and ramona@ accepted, unknown addresses refused (checked 2026-11-28 without sending) |
-| Sending | Thunderbird reads each founder's Gmail and sends through smtp.resend.com (port 465, SSL/TLS, user name resend) |
+| Sending | Gmail website, "Send mail as" through smtp.resend.com (port 465, SSL, user name resend), one key per founder. Both confirmed by Google 2026-11-29 (00:33 and 00:39 UTC) and both first tests delivered (00:35 and 00:40 UTC). A stopgap: Google removes "Send as" for outside addresses in January 2027, then Zoho (Parts 3 to 6) or a mail program |
 | Keys | One Resend key each, sending only, tizcat.com only (`hamid-mail-thunderbird`, `ramona-mail-thunderbird`, made 2026-11-28); both logged in to smtp.resend.com successfully; kept in `%LOCALAPPDATA%\TizCatServer\mail-keys.txt` until saved |
 | Why not Gmail's "Send mail as" | Google ends it for outside addresses in January 2027 and may already refuse new setups (support.google.com/mail/answer/17101213) |
 | Limit | The founders' emails share Resend's free 100 a day and 3,000 a month with TizCat's account emails |
