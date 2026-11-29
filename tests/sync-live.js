@@ -136,11 +136,17 @@ const LIST_BOOKMARKS = `chrome.bookmarks.getTree().then(([t]) => {
   return out.sort();
 })`;
 
-async function accountPage(b) {
+// `hash` "#sync" opens the page as TizCat's profile menu button does: sync
+// then turns on by itself after logging in.
+async function accountPage(b, hash = "") {
   const page = await b.open(`${SITE}/`);
   await waitFor(page, `location.origin === ${JSON.stringify(SITE)} && document.readyState === 'complete'`);
   await page.evaluate(`localStorage.setItem('tizcat-test-secret', ${JSON.stringify(TEST_SECRET)})`);
-  await page.cmd("Page.reload");
+  if (hash) {
+    await page.cmd("Page.navigate", { url: `${SITE}/?from=tizcat${hash}` });
+  } else {
+    await page.cmd("Page.reload");
+  }
   await sleep(1500);
   return page;
 }
@@ -247,11 +253,15 @@ async function main() {
       await chrome.bookmarks.create({ parentId: bar.id, title: "Both have this", url: "https://both.example/" });
       await chrome.bookmarks.create({ parentId: bar.id, title: "Only on B", url: "https://only-b.example/" });
     })()`);
-    const siteB = await accountPage(B);
+    // B opens the account page the way the profile menu's button does (#sync):
+    // no "Turn on sync" click, it turns on by itself after logging in.
+    const siteB = await accountPage(B, "#sync");
+    record("opened with #sync, the page asks to log in to sync", await siteB.evaluate(
+      "document.getElementById('login-notice').textContent").then((t) => /sync this TizCat profile/.test(t || "")));
     seen = await login(siteB, email, password);
     record("log in on B", seen === email);
-    const b1 = await turnOnSync(B, siteB, panelB);
-    record("turn on sync on B: first sync done", !!b1 && !b1.sync.error, b1 && b1.sync.error);
+    const b1 = await waitFor(panelB, `${ask({ type: "tizcat.summary" })}.then((s) => s.sync && s.sync.on && s.sync.lastSyncAt ? s : null)`, 60);
+    record("B: sync turned on by itself after logging in, first sync done", !!b1 && !b1.sync.error, b1 && b1.sync.error);
     const bList = await panelB.evaluate(LIST_BOOKMARKS);
     for (const want of ["bookmarks-bar/Travel/", "bookmarks-bar/Travel/Maps|https://maps.example/",
       "bookmarks-bar/Travel/Trains|https://trains.example/", "other/Reading|https://reading.example/",

@@ -26,6 +26,7 @@ let account = null;       // the logged-in account
 let vaultKey = null;      // its sync key, unlocked, in this page's memory only
 let pendingEmail = "";    // the address waiting for its confirmation email
 let resetToken = null;
+let wantSync = false;     // opened by TizCat's "sign-in and sync" button (#sync)
 
 function show(view) {
   for (const v of views) {
@@ -465,6 +466,29 @@ async function showAccount(who) {
   say($("#account-message"), "");
   show("account");
   await Promise.all([refreshDevices(), refreshSync(), refreshSynced()]);
+  await autoSync();
+}
+
+// Opened from TizCat's profile menu (#sync): sync turns on by itself once
+// logged in. Right after logging in the page holds the sync key; logged in
+// from before, it asks for the password once to unlock it.
+async function autoSync() {
+  if (!wantSync) {
+    return;
+  }
+  wantSync = false;
+  const here = await services({ type: "tizcat.hello" });
+  if (!here || here.linked) {
+    return;  // not inside TizCat, or sync is already on (the page says so)
+  }
+  if (vaultKey) {
+    await busy($("#sync-on"), turnOnSync);
+    return;
+  }
+  const form = $("#sync-unlock");
+  form.hidden = false;
+  say($("#sync-message"), "Enter your password to turn on sync in this TizCat.", true);
+  form.password.focus();
 }
 
 function ago(time) {
@@ -772,6 +796,10 @@ async function start() {
   // Links from the emails: #verify=<token>, #reset=<token>&email=<address>.
   // The token is taken out of the address bar (and the history) at once.
   const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has("sync")) {
+    wantSync = true;
+    history.replaceState(null, "", "/#login");
+  }
   if (hash.get("verify")) {
     const token = hash.get("verify");
     history.replaceState(null, "", "/#login");
@@ -793,6 +821,9 @@ async function start() {
     await showAccount(me.account);
   } else {
     route();
+    if (wantSync) {
+      notice("Log in to sync this TizCat profile with your account.");
+    }
   }
 }
 
