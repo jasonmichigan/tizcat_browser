@@ -78,7 +78,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | TizCat browser linked to it | "TizCat on Windows", linked 03:24 UTC. First sync 03:24: bookmarks, settings, TizCat (Rewards and New Tab choices) and JibWallet, each stored encrypted (checked 03:26). It syncs every 15 minutes, and half a minute after a bookmark or a synced setting changes |
 | Live sync test | A bookmark added at 03:32 UTC reached the server 03:32:47 (bookmarks version +1, a little larger); checked 03:35 |
 | Account with ramona@tizcat.com | Made 2026-11-29 03:33 UTC, confirmed 03:34 (the email reached her Gmail through the forward in seconds); no browser linked yet: that happens in a TizCat on her own computer |
-| Account with the Zoho address | Made 2026-11-28 15:25 UTC, confirmed 15:26; no browser linked. Not needed any more; it can be deleted from account.tizcat.com |
+| Account with the Zoho address | Made 2026-11-28 15:25 UTC. Deleted 2026-11-29 about 03:50 UTC at Hamid's request, the same way the site's Delete my account does it (its Rewards and synced data first, then its log-ins and the account); it had one website log-in and nothing else |
 | Older Yahoo account (2026-11-20) | Old password format, never confirmed; signing up again with that address replaces it |
 | Keys form (`%LOCALAPPDATA%\TizCatServer\new-keys.txt`) | All 15 slots empty: no Turnstile, Access, Google, Microsoft, GitHub, LinkedIn or Facebook keys handed over yet |
 
