@@ -232,7 +232,7 @@ sync**: it does not start by itself).
    hostname `account.tizcat.com`, mode "Managed". Save both keys in
    `%LOCALAPPDATA%\TizCatServer\new-keys.txt` (never in the Drive
    folder).
-3. **Cloudflare Zero Trust** (free plan, pick a team name) so Access can
+3. **Cloudflare Zero Trust** (done 2026-12-05: team `tizcat`, free plan) so Access can
    lock the admin console. Cloudflare may ask for a card even on the free
    plan; there is no charge under 50 staff.
 4. **Developer apps:** GitHub, Google and Microsoft first; LinkedIn once
