@@ -193,7 +193,8 @@ The user's click-by-click steps for every provider, Turnstile and Access
 are Parts 7 to 13 of `visuals\emails_1.docx`. Keys come back through
 `%LOCALAPPDATA%\TizCatServer\new-keys.txt` (a form on the laptop, outside
 Google Drive): each value is moved into the Worker secrets and
-`secrets.json`, then the form is emptied. Secrets never go through chat.
+`secrets.json`, and the values also stay in the form (the owner's choice,
+2026-12-05). Secrets never go through chat.
 
 ## 7. Order of work
 

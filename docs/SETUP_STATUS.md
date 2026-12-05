@@ -80,7 +80,7 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | Account with ramona@tizcat.com | Made 2026-11-29 03:33 UTC, confirmed 03:34 (the email reached her Gmail through the forward in seconds); no browser linked yet: that happens in a TizCat on her own computer |
 | Account with the Zoho address | Made 2026-11-28 15:25 UTC. Deleted 2026-11-29 about 03:50 UTC at Hamid's request, the same way the site's Delete my account does it (its Rewards and synced data first, then its log-ins and the account); it had one website log-in and nothing else |
 | Older Yahoo account (2026-11-20) | Old password format, never confirmed; signing up again with that address replaces it |
-| Keys form (`%LOCALAPPDATA%\TizCatServer\new-keys.txt`) | Turnstile's two keys handed over 2026-11-28 and moved (the secret to the account server and `secrets.json`, the site key to `config.json`); those slots are empty again. Access's team name and audience tag handed over 2026-12-05 and moved to `secrets.json` (ACCESS_TEAM_DOMAIN, ACCESS_AUD); those slots are empty again. No Google, Microsoft, GitHub, LinkedIn or Facebook keys yet |
+| Keys form (`%LOCALAPPDATA%\TizCatServer\new-keys.txt`) | Turnstile's two keys handed over 2026-11-28 and moved (the secret to the account server and `secrets.json`, the site key to `config.json`); on 2026-12-05 they were put back in the form at the owner's request, where keys now stay. Access's team name and audience tag handed over 2026-12-05 and moved to `secrets.json` (ACCESS_TEAM_DOMAIN, ACCESS_AUD); they also stay in the form. No Google, Microsoft, GitHub, LinkedIn or Facebook keys yet |
 
 ## The guide, part by part
 
