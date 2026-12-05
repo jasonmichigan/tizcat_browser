@@ -1,0 +1,37 @@
+// tizcat-admin: the staff page at admin.tizcat.com, behind Cloudflare Access
+// (team tizcat, application "TizCat admin", policy "TizCat staff").
+// Deploy: servers\scripts\deploy.ps1 admin  (after account: it calls it)
+{
+  "$schema": "https://unpkg.com/wrangler@4.157.0/config-schema.json",
+  "name": "tizcat-admin",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "admin.tizcat.com", "custom_domain": true }
+  ],
+  // Reads the accounts database; its tables belong to the account part
+  // (servers\account\migrations, applied by deploy.ps1 account).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tizcat-accounts",
+      "database_id": "0e689b4f-549e-497d-815a-656b012c8df9"
+    }
+  ],
+  // Changes go through the account part (its admin* calls); sync sizes come
+  // from the sync part.
+  "services": [
+    { "binding": "ACCOUNT", "service": "tizcat-account" },
+    { "binding": "SYNC", "service": "tizcat-sync" }
+  ],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "tizcat.cloudflareaccess.com",
+    // Checked again here, whatever the Access policy says.
+    "STAFF": "hamid@tizcat.com,ramona@tizcat.com"
+  },
+  // Secret (deploy.ps1 admin-secrets, from secrets.json, never written here):
+  //   ACCESS_AUD   the application's audience tag; without it every request is refused
+  "observability": { "enabled": true }
+}

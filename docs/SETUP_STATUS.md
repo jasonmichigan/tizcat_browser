@@ -27,7 +27,7 @@ here. The click-by-click guide these steps come from is
 | MX and SPF at tizcat.com | Cloudflare's (route1, route2, route3.mx.cloudflare.net; `include:_spf.mx.cloudflare.net`) |
 | DMARC | `v=DMARC1; p=none; rua=mailto:hamid@tizcat.com` |
 | Turnstile | Widget "TizCat accounts" made 2026-11-29 03:56 UTC: Managed, account.tizcat.com only, no pre-clearance. Switched on about 04:20 UTC for sign-up, log-in, forgot password and send the link again; a real browser passed it on all four forms, and requests without it are refused. 2026-11-29: remembered browsers (option 2) skip it when logging in to the same account again; tested in a real browser and by the server test. The sign-up form now shows Cloudflare's widget, which ticked itself in a real browser ("Success!"); bot-style sign-ups straight to the server are refused (0 accounts made) |
-| Zero Trust and Access | Team `tizcat` (tizcat.cloudflareaccess.com), Free plan, One-time PIN added (2026-12-05); application "TizCat admin" for admin.tizcat.com with the policy "TizCat staff". Its audience tag was checked against Access's own sign-in address (the right tag is accepted for admin.tizcat.com, a made-up one is refused). admin.tizcat.com has no DNS record until the admin page is built |
+| Zero Trust and Access | Team `tizcat` (tizcat.cloudflareaccess.com), Free plan, One-time PIN added (2026-12-05); application "TizCat admin" for admin.tizcat.com with the policy "TizCat staff". Its audience tag was checked against Access's own sign-in address (the right tag is accepted for admin.tizcat.com, a made-up one is refused). The admin page is live at admin.tizcat.com since 2026-12-05 (Worker tizcat-admin): without a staff sign-in, every address there sends the visitor to Access's sign-in page (checked from outside, a made-up token too) |
 
 ## Resend
 
@@ -96,13 +96,13 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | 7. Accounts plan and choices | Done 2026-11-28: every recommendation kept (`ACCOUNTS_PLAN.md` section 10); the payment provider waits for prices |
 | 8. Connect your TizCat | Done 2026-11-28: account hamid@tizcat.com, sync on, first upload stored. 8.3 (a second TizCat) when there is one |
 | 9. Turnstile | Done 2026-11-28: widget made, keys handed over, the check on and tested |
-| 10. Cloudflare Access for the admin page | Done 2026-12-05: team, One-time PIN, the TizCat admin lock and its policy made; both values handed over. Next: the admin page itself |
+| 10. Cloudflare Access for the admin page | Done 2026-12-05: team, One-time PIN, the TizCat admin lock and its policy made; both values handed over. The admin page was built for you the same day |
 | 11. Google, Microsoft, GitHub sign-in | No keys handed over (developer apps may exist but are not visible here) |
 | 12. LinkedIn, Facebook | Later, as planned |
 
 ## Next, in order
 
-1. The admin page at admin.tizcat.com (built for you, after Part 10), then Part 11 (sign-in apps).
+1. Part 11 (sign-in apps). The admin page at admin.tizcat.com is live (2026-12-05).
 2. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
    turned off, Zoho's three MX records and the SPF record
    `v=spf1 include:zohomail.com ~all` go in at tizcat.com; Resend keeps

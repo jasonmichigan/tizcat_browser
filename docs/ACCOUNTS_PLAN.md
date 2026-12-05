@@ -85,6 +85,10 @@ happens in your own accounts).
 
 ### 3.4 Admin console ("who subscribed")
 
+Built 2026-12-05 (`servers\admin`; SERVICES.md, "The admin page"): everything
+below except sign-in methods other than email, the newsletter choice, plans
+and security activity, which arrive with those features.
+
 A private site, admin.tizcat.com, locked by Cloudflare Access: only staff
 emails on a list can open it, after a one-time code by email.
 

@@ -2,12 +2,14 @@
 #
 #   powershell -ExecutionPolicy Bypass -File servers\scripts\deploy.ps1 <part>
 #
-# Parts: web, account, api, ads, rewards, wallet, sync; config (the live
-# settings, no deploy); secrets (makes and sets the account part's secrets:
-# the password pepper and the tests' secret, once); mail-key (asks for the
-# outside email provider's API key and sets it, see SERVICES.md); health
-# (asks every part how it is); all (everything, in the order the service
-# bindings need: rewards, wallet, sync, account, ads, api, web, config).
+# Parts: web, account, admin, api, ads, rewards, wallet, sync; config (the
+# live settings, no deploy); secrets (makes and sets the account part's
+# secrets: the password pepper and the tests' secret, once); admin-secrets
+# (sets the admin page's Access audience tag, ACCESS_AUD, from secrets.json);
+# mail-key (asks for the outside email provider's API key and sets it, see
+# SERVICES.md); health (asks every part how it is); all (everything, in the
+# order the service bindings need: rewards, wallet, sync, account, admin,
+# ads, api, web, config).
 #
 # A part's database changes (migrations\*.sql) are applied before it is
 # deployed. Wrangler is pinned (4.157.0) and run through npx, so nothing is
@@ -55,14 +57,15 @@ function Push-Config {
   Wrangler (Join-Path $servers "config") @("kv", "key", "put", "config", "--path", "config.json", "--namespace-id", $kvConfig, "--remote")
 }
 
-# Sets one secret on the account part. Fed from a file through cmd, so the
-# value arrives exactly, with no line break added and nothing printed.
-function Put-Secret([string]$name, [string]$value) {
+# Sets one secret on a part (the account part unless named). Fed from a
+# file through cmd, so the value arrives exactly, with no line break added
+# and nothing printed.
+function Put-Secret([string]$name, [string]$value, [string]$part = "account") {
   New-Item -ItemType Directory -Force $secretDir | Out-Null
   $tmp = Join-Path $secretDir "secret.tmp"
   [IO.File]::WriteAllText($tmp, $value)
   try {
-    Push-Location (Join-Path $servers "account")
+    Push-Location (Join-Path $servers $part)
     cmd /c "npx --yes wrangler@4.157.0 secret put $name < `"$tmp`""
     if ($LASTEXITCODE -ne 0) { throw "setting $name failed" }
   } finally {
@@ -88,6 +91,16 @@ function Set-Secrets {
     }
     Put-Secret $name $secrets.$name
   }
+}
+
+# The admin page's Access audience tag (handed over in new-keys.txt, kept in
+# secrets.json as ACCESS_AUD): without it the admin page refuses everyone.
+function Set-AdminSecrets {
+  if (-not (Test-Path $secretFile)) { throw "no $secretFile" }
+  $secrets = Get-Content $secretFile -Raw | ConvertFrom-Json
+  $aud = [string]$secrets.ACCESS_AUD
+  if ($aud -notmatch '^[0-9a-f]{64}$') { throw "ACCESS_AUD is missing from secrets.json" }
+  Put-Secret "ACCESS_AUD" $aud "admin"
 }
 
 # The outside email provider's key (Resend or Brevo), typed in hidden: it is
@@ -120,12 +133,13 @@ function Show-Health {
 
 switch ($Part) {
   "all" {
-    foreach ($p in @("rewards", "wallet", "sync", "account", "ads", "api", "web")) { Deploy-Part $p }
+    foreach ($p in @("rewards", "wallet", "sync", "account", "admin", "ads", "api", "web")) { Deploy-Part $p }
     Push-Config
     Show-Health
   }
   "config" { Push-Config }
   "secrets" { Set-Secrets }
+  "admin-secrets" { Set-AdminSecrets }
   "mail-key" { Set-MailKey }
   "health" { Show-Health }
   default { Deploy-Part $Part }

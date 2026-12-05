@@ -18,6 +18,7 @@ A Chromium rebuild takes hours; nothing below needs one.
 |---|---|---|---|---|
 | Website | www.tizcat.com (tizcat.com sends there) | `servers\web` | `deploy.ps1 web` | seconds |
 | Account site and API | account.tizcat.com | `servers\account` | `deploy.ps1 account` | seconds |
+| Admin page (staff only) | admin.tizcat.com, behind Cloudflare Access | `servers\admin` | `deploy.ps1 admin` | seconds |
 | Front door | api.tizcat.com | `servers\api` | `deploy.ps1 api` | seconds |
 | Ads | behind api.tizcat.com | `servers\ads` | `deploy.ps1 ads` | seconds |
 | Rewards points | behind api.tizcat.com | `servers\rewards` | `deploy.ps1 rewards` | seconds |
@@ -49,7 +50,7 @@ tizcat-account ── SYNC.wipe() on a password reset or account deletion ─►
 ```
 
 Workers talk to each other over **service bindings** (no internet hop, no
-extra requests counted). Only `web`, `account` and `api` have addresses;
+extra requests counted). Only `web`, `account`, `admin` and `api` have addresses;
 `ads`, `rewards`, `wallet` and `sync` can't be reached from the internet at
 all.
 
@@ -248,12 +249,56 @@ milliseconds, so one deleted and made again never repeats a version.
   browsing history never comes back. Rewards is off until the person turns
   it on; notification ads appear only while they are at the computer.
 
+## The admin page (admin.tizcat.com)
+
+Built 2026-12-05 for the founders ("who signed up"). `servers\admin`, Worker
+`tizcat-admin`, plain HTML pages with no scripts.
+
+- **Locked twice.** Cloudflare Access (Zero Trust team `tizcat`, free plan;
+  application "TizCat admin", policy "TizCat staff": Include Emails
+  hamid@tizcat.com and ramona@tizcat.com; One-time PIN, instant
+  authentication; 24-hour sessions) lets only those two through, after a code
+  by email. Then the Worker checks Access's signed token itself (the team's
+  keys at tizcat.cloudflareaccess.com/cdn-cgi/access/certs, audience tag
+  `ACCESS_AUD`, issuer, time) and its own staff list (`STAFF` in
+  `admin\wrangler.jsonc`), so a mistake in the Access policy still opens
+  nothing. To add a staff member: add the email in **both** places (the
+  policy in the Cloudflare dashboard and `STAFF`), then `deploy.ps1 admin`.
+  Never put a "Login Methods" rule under Include in that policy: Include
+  rules are joined with OR, so it would let anyone in.
+- **Pages:** Overview (accounts, confirmed, waiting, suspended, active in the
+  last 7 days, new in 7 and 30 days, linked TizCat browsers, sign-ups per day
+  for 30 days, confirmation rate, sign-in methods); Accounts (search by email
+  or ID, filter by status and sign-up date, sort, 50 a page, CSV download);
+  one account (browsers, sessions, remembered browsers, waiting email links,
+  synced data sizes, staff actions); Staff log (the last 200 actions). Times
+  are US Eastern.
+- **Actions** (each recorded in `admin_actions` with the staff email; the
+  record stays after a deletion): send the confirmation link again, sign out
+  everywhere (sessions, remembered browsers, linked TizCat browsers; synced
+  data stays), suspend (cannot log in, signed out everywhere; log-in answers
+  "suspended") and lift it, delete (the account's email must be typed). The
+  admin page reads `tizcat-accounts` directly but every change goes through
+  `tizcat-account` (`adminResend`, `adminSignOut`, `adminSuspend`,
+  `adminDelete` over the service binding), which owns the account rules and
+  the emails. Forms are accepted only from admin.tizcat.com's own pages.
+- **Never shown:** passwords (not stored), verifiers, sync keys, tokens, and
+  synced data (only kind names and sizes).
+- **Not there yet** (they come with the features they need): sign-in methods
+  other than email (Part 11), newsletter choice, plans, security activity.
+- **Setup:** `deploy.ps1 account` (table changes in
+  `account\migrations\0004_admin.sql`), `deploy.ps1 admin`, then
+  `deploy.ps1 admin-secrets` (sets `ACCESS_AUD` from `secrets.json`; without
+  it the page refuses everyone). The audience tag and team name are also
+  kept in `new-keys.txt`.
+
 ## Free plan: limits and what is not free
 
 Workers Free (checked 2026-11-18): 100,000 requests a day, 10 ms CPU per
 request, 100 Workers. D1: 10 databases, 500 MB each, 100,000 rows written a
 day. KV: 100,000 reads and 1,000 writes a day (servers keep the config a
-minute). Seven Workers and four databases are used. Sync: at most 4 million
+minute). Eight Workers and four databases are used. Cloudflare Zero Trust
+(Access): free for up to 50 staff. Sync: at most 4 million
 characters per kind (about 3 MB encrypted, tens of thousands of bookmarks)
 and 25 million per account; TizCat syncs half a minute after a change and
 every 15 minutes, and downloads a kind only when it changed.
@@ -297,6 +342,10 @@ open tabs.
 
 ## Tests
 
+- `node --test servers\tests\admin.test.mjs`: the admin page and the account
+  part's admin calls, running in Node on SQLite made from the migrations,
+  with Access tokens signed by a test key (who is let in, filters, CSV,
+  suspend stops log-in, delete; 10 tests on 2026-12-05).
 - `node --test servers\tests\servers.test.mjs`: password keys, the vault
   (locking, sealing), contracts, emails, rewards rules, site structure, and
   that the page's and the module's copies of the key code match (no network).

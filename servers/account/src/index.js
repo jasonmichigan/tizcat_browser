@@ -29,6 +29,9 @@
 //
 // RPC for the other servers (service binding only, never the internet):
 //   resolveDevice(token) -> {deviceId, accountId} or null;  health()
+//   For the admin page (tizcat-admin), which records who asked:
+//   adminResend(userId), adminSignOut(userId), adminSuspend(userId, on),
+//   adminDelete(userId) -> {ok, ...} or {ok: false, reason}
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { liveConfig } from "../../shared/config.js";
 import { randomToken, sha256, fromBase64Url, sameBytes } from "../../shared/crypto.js";
@@ -95,6 +98,93 @@ export default class AccountService extends WorkerEntrypoint {
     }
     return { part: "account", version: VERSION, ok: db, db };
   }
+
+  // --- For the admin page. The email work stays here, in one place.
+
+  // A new confirmation link for an account that is not confirmed yet.
+  async adminResend(userId) {
+    const user = await adminUser(this.env, userId, ", salt, verifier, kdf, vault_key");
+    if (!user) {
+      return { ok: false, reason: "There is no such account." };
+    }
+    if (user.email_verified) {
+      return { ok: false, reason: "This account is already confirmed." };
+    }
+    if (await tooManyLinks(this.env, user.id, "verify")) {
+      return { ok: false, reason: `${LINKS_PER_HOUR} links were sent in the last hour. Try again later.` };
+    }
+    const token = await newEmailToken(this.env, user.id, "verify", VERIFY_HOURS * 3600_000, user);
+    const sent = await deliver(null, this.env, await liveConfig(this.env), user.email, "verify", token);
+    return sent.ok ? { ok: true } : { ok: false, reason: `The email was not sent (${sent.reason || "unknown"}).` };
+  }
+
+  // Ends every website session, forgets remembered browsers and signs out
+  // every linked TizCat browser.
+  async adminSignOut(userId) {
+    if (!(await adminUser(this.env, userId))) {
+      return { ok: false, reason: "There is no such account." };
+    }
+    return { ok: true, ...(await signOutEverywhere(this.env, userId)) };
+  }
+
+  // Suspended: cannot log in, and is signed out everywhere. Lifting it lets
+  // the person log in again.
+  async adminSuspend(userId, on) {
+    if (!(await adminUser(this.env, userId))) {
+      return { ok: false, reason: "There is no such account." };
+    }
+    const now = Date.now();
+    const changed = await this.env.DB.prepare(on
+      ? "UPDATE users SET suspended_at = ?2, updated_at = ?2 WHERE id = ?1 AND suspended_at IS NULL"
+      : "UPDATE users SET suspended_at = NULL, updated_at = ?2 WHERE id = ?1 AND suspended_at IS NOT NULL",
+    ).bind(userId, now).run();
+    const out = on ? await signOutEverywhere(this.env, userId) : {};
+    return { ok: true, changed: changed.meta.changes > 0, ...out };
+  }
+
+  // Deletes the account as the person's own "Delete account" does.
+  async adminDelete(userId) {
+    if (!(await adminUser(this.env, userId))) {
+      return { ok: false, reason: "There is no such account." };
+    }
+    await removeAccount(this.env, userId);
+    return { ok: true };
+  }
+}
+
+async function adminUser(env, userId, extra = "") {
+  if (typeof userId !== "string" || !/^u_[A-Za-z0-9_-]{8,40}$/.test(userId)) {
+    return null;
+  }
+  return env.DB.prepare(`SELECT id, email, email_verified${extra} FROM users WHERE id = ?1`).bind(userId).first();
+}
+
+async function signOutEverywhere(env, userId) {
+  const results = await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("UPDATE devices SET revoked_at = ?2 WHERE user_id = ?1 AND revoked_at IS NULL")
+      .bind(userId, Date.now()),
+  ]);
+  return {
+    sessions: results[0].meta.changes,
+    browsers: results[1].meta.changes,
+    devices: results[2].meta.changes,
+  };
+}
+
+// Rewards points and synced data first: if either fails, the account is
+// still there to try again, rather than data left with no account.
+async function removeAccount(env, userId) {
+  await env.REWARDS.forget(userId);
+  await env.SYNC.wipe(userId);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM devices WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(userId),
+  ]);
 }
 
 const ROUTES = {
@@ -268,7 +358,7 @@ async function login(request, env, config) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
   const user = await env.DB.prepare(
-    "SELECT id, email, salt, verifier, email_verified, created_at, vault_key FROM users WHERE email = ?1",
+    "SELECT id, email, salt, verifier, email_verified, created_at, vault_key, suspended_at FROM users WHERE email = ?1",
   ).bind(email).first();
   // A browser this account logged in from before skips the bot check.
   const remembered = !!user && (await rememberedFor(request, env)) === user.id;
@@ -281,6 +371,11 @@ async function login(request, env, config) {
   if (!user.email_verified) {
     return error(403, "not_verified",
       "Please confirm your email first: open the link we sent you when you signed up.");
+  }
+  // Only said to someone who knows the password.
+  if (user.suspended_at) {
+    return error(403, "suspended",
+      "This account is suspended. To ask about it, write to hamid@tizcat.com or ramona@tizcat.com.");
   }
   const answer = await startSession(env, user, 200);
   answer.headers.append("set-cookie", await rememberBrowser(request, env, user.id));
@@ -462,17 +557,7 @@ async function deleteAccount(request, env, config) {
   if (!(await passwordMatches(env, user, body.authKey))) {
     return error(401, "wrong_password", "That password is not right.");
   }
-  // Rewards points and synced data first: if either fails, the account is
-  // still there to try again, rather than data left with no account.
-  await env.REWARDS.forget(user.id);
-  await env.SYNC.wipe(user.id);
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(user.id),
-    env.DB.prepare("DELETE FROM devices WHERE user_id = ?1").bind(user.id),
-    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(user.id),
-    env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(user.id),
-    env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(user.id),
-  ]);
+  await removeAccount(env, user.id);
   return json({ ok: true }, 200, { "set-cookie": clearCookie() });
 }
 
@@ -579,7 +664,7 @@ async function tooManyLinks(env, userId, kind) {
 // secret, hands the token back instead.
 async function deliver(request, env, config, email, kind, token) {
   if (email.endsWith(TEST_DOMAIN)) {
-    return testCaller(request, env) ? { ok: true, test: token } : { ok: false, reason: "test address" };
+    return request && testCaller(request, env) ? { ok: true, test: token } : { ok: false, reason: "test address" };
   }
   if (!config.features.email) {
     return { ok: false, reason: "email is switched off" };
