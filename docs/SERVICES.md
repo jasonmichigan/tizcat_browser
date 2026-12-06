@@ -189,6 +189,49 @@ milliseconds, so one deleted and made again never repeats a version.
   Change password (current one needed), log out, sign out a TizCat, delete
   the account (password needed). Answers to "forgot" and "resend" are the
   same whether or not the address has an account.
+- **Sign in with Google, Microsoft or GitHub** (2026-12-05;
+  `account\src\oauth.js`): buttons on the log-in and sign-up forms, and
+  "Add Google" and so on under "Ways to sign in" on the account page.
+  `/oauth/<provider>/start` sends the browser to the provider with PKCE (and
+  an OpenID nonce for Google and Microsoft); the provider sends it back to
+  `/oauth/<provider>/callback`, the return addresses registered in Part 11
+  (exactly `https://account.tizcat.com/oauth/<google|microsoft|github>/callback`).
+  The sign-in in progress lives only in a 10-minute cookie on that browser
+  (`__Host-tz_oauth`, signed with a key from the pepper), so an answer is
+  used only by the browser that asked. The code is exchanged with the client
+  secret; Google's and Microsoft's ID tokens are checked (audience, issuer,
+  expiry, nonce); GitHub's verified primary address comes from its API. The
+  page learns the outcome from `#oauth=<code>` and shows fixed words for it.
+  **Rules** (ACCOUNTS_PLAN.md section 5): a provider account used before
+  signs in to its TizCat account; a new one joins the account with the same
+  email, or makes a new account, only when the provider vouches for the
+  address (Google's `email_verified`, GitHub's verified primary address,
+  Microsoft personal accounts, and Microsoft work or school accounts only
+  with `xms_edov`, against the "nOAuth" takeover). It may also take over an
+  account still waiting for confirmation (that sign-up's password goes). An
+  unvouched address cannot open or join anything; logged in, the person can
+  still add that provider from the account page. One account per provider
+  per TizCat account; the last way to sign in cannot be removed.
+  **No password:** accounts made with a provider have `kdf = 'none'` and an
+  empty verifier, so no password matches them; "Forgot your password?" gives
+  them one (a reset, so the synced copy is cleared). Their sync key is
+  locked with a **sync passphrase** chosen the first time sync is turned on
+  (the same key code as passwords; only a verifier is kept, in
+  `sync_salt`/`sync_verifier`); a forgotten one is replaced, which clears the
+  synced copy and signs out the TizCat browsers. Deleting such an account
+  needs the email typed and a sign-in in the last 10 minutes.
+  **Keys:** the six values (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `MICROSOFT_...`, `GITHUB_...`) are Worker secrets set by
+  `deploy.ps1 oauth-secrets` from `secrets.json` (copied from
+  `new-keys.txt`, where they also stay). A provider's button shows only when
+  both its values are set and `features.socialSignIn` is on in
+  `config.json`. **The Microsoft secret expires on 2028-12-04:** before then,
+  make a new one (Entra admin center > App registrations > TizCat >
+  Certificates & secrets), put it in `new-keys.txt`, copy it to
+  `secrets.json` and run `deploy.ps1 oauth-secrets`. The Microsoft app lives
+  in its own free directory ("Default Directory", made by the free Azure
+  sign-up), since personal Microsoft accounts can no longer register apps
+  without one.
 - **Passwords** (email and password, the user's choice): the page stretches
   the password with PBKDF2-SHA256, 600,000 rounds, salted with the email,
   and splits the result (HKDF) into two keys: `authKey`, sent to log in,
@@ -284,8 +327,12 @@ Built 2026-12-05 for the founders ("who signed up"). `servers\admin`, Worker
   the emails. Forms are accepted only from admin.tizcat.com's own pages.
 - **Never shown:** passwords (not stored), verifiers, sync keys, tokens, and
   synced data (only kind names and sizes).
-- **Not there yet** (they come with the features they need): sign-in methods
-  other than email (Part 11), newsletter choice, plans, security activity.
+- **Ways to sign in** (since 2026-12-05): the overview counts accounts with a
+  password and with each provider; an account's page lists its ways in (the
+  provider's own ID for the person is not shown) and, for an account with no
+  password, whether a sync passphrase was chosen.
+- **Not there yet** (they come with the features they need): newsletter
+  choice, plans, security activity.
 - **Setup:** `deploy.ps1 account` (table changes in
   `account\migrations\0004_admin.sql`), `deploy.ps1 admin`, then
   `deploy.ps1 admin-secrets` (sets `ACCESS_AUD` from `secrets.json`; without
@@ -345,7 +392,13 @@ open tabs.
 - `node --test servers\tests\admin.test.mjs`: the admin page and the account
   part's admin calls, running in Node on SQLite made from the migrations,
   with Access tokens signed by a test key (who is let in, filters, CSV,
-  suspend stops log-in, delete; 10 tests on 2026-12-05).
+  suspend stops log-in, delete, ways to sign in; 11 tests on 2026-12-05).
+- `node --test servers\tests\oauth.test.mjs`: signing in with Google,
+  Microsoft and GitHub, with the three providers played by a stand-in that
+  checks the client secret, return address and PKCE verifier (new accounts,
+  joining by email only when vouched for, refused forged or changed
+  returns, adding and removing ways in, the sync passphrase, deleting an
+  account with no password; 10 tests on 2026-12-05).
 - `node --test servers\tests\servers.test.mjs`: password keys, the vault
   (locking, sealing), contracts, emails, rewards rules, site structure, and
   that the page's and the module's copies of the key code match (no network).

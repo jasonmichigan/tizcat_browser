@@ -4,25 +4,10 @@
 // migrations, and the Cloudflare Access tokens are signed here with a test
 // key.
 //   node --test servers\tests\admin.test.mjs
-// (Node 22.15 or newer: node:sqlite and module.registerHooks.)
+// (Node 22.15 or newer: node:sqlite and module.registerHooks; see harness.mjs.)
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-
-// Workers import "cloudflare:workers"; in Node it is a small stand-in.
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier === "cloudflare:workers") {
-      return {
-        url: "data:text/javascript,export class WorkerEntrypoint{constructor(ctx,env){this.ctx=ctx;this.env=env;}}",
-        shortCircuit: true,
-      };
-    }
-    return next(specifier, context);
-  },
-});
+import { D1 } from "./harness.mjs";
 
 const { default: AccountService } = await import("../account/src/index.js");
 const admin = (await import("../admin/src/index.js")).default;
@@ -30,58 +15,6 @@ const { csvCell, listFilters } = await import("../admin/src/index.js");
 const { setKeySource, staffFor } = await import("../admin/src/access.js");
 const { accountKeys, verifierFor } = await import("../shared/password.js");
 const { randomToken, toBase64Url } = await import("../shared/crypto.js");
-
-// --- D1 on SQLite --------------------------------------------------------
-class Statement {
-  constructor(db, sql, params = []) {
-    this.db = db;
-    this.sql = sql;
-    this.params = params;
-  }
-  bind(...params) {
-    return new Statement(this.db, this.sql, params);
-  }
-  async first() {
-    return this.db.prepare(this.sql).get(...this.params) ?? null;
-  }
-  async all() {
-    return { results: this.db.prepare(this.sql).all(...this.params) };
-  }
-  async run() {
-    const r = this.db.prepare(this.sql).run(...this.params);
-    return { meta: { changes: Number(r.changes) } };
-  }
-}
-
-class D1 {
-  constructor() {
-    this.db = new DatabaseSync(":memory:");
-    const dir = new URL("../account/migrations/", import.meta.url);
-    for (const f of readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
-      this.db.exec(readFileSync(new URL(f, dir), "utf8"));
-    }
-  }
-  prepare(sql) {
-    return new Statement(this.db, sql);
-  }
-  async batch(statements) {
-    this.db.exec("BEGIN");
-    try {
-      const out = [];
-      for (const s of statements) {
-        out.push(/^\s*SELECT/i.test(s.sql) ? await s.all() : { ...(await s.run()), results: [] });
-      }
-      this.db.exec("COMMIT");
-      return out;
-    } catch (e) {
-      this.db.exec("ROLLBACK");
-      throw e;
-    }
-  }
-  row(sql, ...params) {
-    return this.db.prepare(sql).get(...params) ?? null;
-  }
-}
 
 // --- Access tokens -------------------------------------------------------
 const TEAM = "tizcat.cloudflareaccess.com";
@@ -310,6 +243,30 @@ test("csv: the list as a file, safe in a spreadsheet, and recorded", async () =>
   assert.ok(!csv.includes("bob_100%"), "the filter applies");
   assert.equal(csvCell('say "hi"'), '"say ""hi"""');
   assert.match(db.row("SELECT detail FROM admin_actions WHERE action = 'export'").detail, /2 accounts \(status=confirmed\)/);
+});
+
+test("admin: ways to sign in, on the overview and an account's page", async () => {
+  db.db.prepare("INSERT INTO identities (provider, subject, user_id, email, created_at, last_used_at) VALUES ('github', 'SUBJECT-SECRET-1', ?, 'alice@users.example', ?, ?)")
+    .run(alice.id, now, now);
+  db.db.prepare("INSERT INTO users (id, email, salt, verifier, kdf, email_verified, created_at, updated_at, verified_at) VALUES ('u_dana00000001', 'dana@example.com', '', '', 'none', 1, ?, ?, ?)")
+    .run(now, now, now);
+  db.db.prepare("INSERT INTO identities (provider, subject, user_id, email, created_at, last_used_at) VALUES ('google', 'SUBJECT-SECRET-2', 'u_dana00000001', 'dana@example.com', ?, ?)")
+    .run(now, now);
+  const overview = await (await asStaff("/")).text();
+  assert.match(overview, /<td>Email and password<\/td><td>3<\/td>/, "Dana has no password");
+  assert.match(overview, /<td>Google<\/td><td>1<\/td>/);
+  assert.match(overview, /<td>GitHub<\/td><td>1<\/td>/);
+  assert.match(overview, /<td>Microsoft<\/td><td>0<\/td>/);
+  const alicePage = await (await asStaff(`/users/${alice.id}`)).text();
+  assert.match(alicePage, /Email and password<br>GitHub \(alice@users\.example\)/);
+  const danaPage = await (await asStaff("/users/u_dana00000001")).text();
+  assert.match(danaPage, /<dd>Google \(dana@example\.com\), added/);
+  assert.match(danaPage, /Sync locked with<\/dt><dd>nothing yet/);
+  assert.ok(!alicePage.includes("SUBJECT-SECRET") && !danaPage.includes("SUBJECT-SECRET"), "the provider's ID for the person is not shown");
+  await account.adminDelete("u_dana00000001");
+  assert.equal(db.row("SELECT COUNT(*) AS n FROM identities WHERE user_id = 'u_dana00000001'").n, 0);
+  calls.forget.length = 0;
+  calls.wipe.length = 0;
 });
 
 test("delete: needs the email typed; then everything goes, the record stays", async () => {

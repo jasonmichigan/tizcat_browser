@@ -54,7 +54,7 @@ happens in your own accounts).
 | Smart captcha (Turnstile) on all four forms anyone can send: sign-up, log-in, forgot password, send the confirmation again (the last two send email, so bots could otherwise flood a stranger's inbox and use up the daily limit) | Live since 2026-11-28: widget "TizCat accounts" (Managed, account.tizcat.com only), checked by the server with the token's hostname; tested in a real browser on all four forms. Since 2026-11-29 a browser that logged in to an account skips the check at that account's later log-ins (90 days; cleared by a password reset); sign-up and the two email forms always check. The sign-up form shows the widget (it usually ticks itself); the others are invisible |
 | Rate limits (5 emails a minute per address, a log-in limit) | Live |
 | Username chosen by the user: unique, 3 to 20 letters, numbers or dots, case-insensitive, with blocked names (admin, tizcat, support, yuzal and similar) so nobody can pose as staff. Email stays required for confirmation and reset | To build (decision 1) |
-| Social sign-in: GitHub, Google, Microsoft first; LinkedIn and Facebook once their apps exist | To build |
+| Social sign-in: GitHub, Google, Microsoft first; LinkedIn and Facebook once their apps exist | Live since 2026-12-05 for Google, Microsoft and GitHub (`servers\account\src\oauth.js`; SERVICES.md, "Sign in with Google, Microsoft or GitHub"), with the linking rules of section 5; LinkedIn and Facebook after Part 12 |
 | Sign in with Apple ($99/year developer program) | Later, with a Mac or iPhone version |
 | Passkeys (Windows Hello, phone, security key) | Later |
 | Breached-password warning: the page checks Have I Been Pwned; only the first 5 characters of a hash leave the device | To build |
@@ -86,8 +86,8 @@ happens in your own accounts).
 ### 3.4 Admin console ("who subscribed")
 
 Built 2026-12-05 (`servers\admin`; SERVICES.md, "The admin page"): everything
-below except sign-in methods other than email, the newsletter choice, plans
-and security activity, which arrive with those features.
+below except the newsletter choice, plans and security activity, which arrive
+with those features. Ways to sign in were added 2026-12-05.
 
 A private site, admin.tizcat.com, locked by Cloudflare Access: only staff
 emails on a list can open it, after a one-time code by email.
@@ -150,8 +150,10 @@ Chromium change), history, open tabs.
   signed in; the profile button shows the user's name. The Settings row
   may need one browser rebuild; the rest ships as server and module
   updates.
-- **Social sign-in from the browser**, through the same flow.
-- **Sync passphrase** for accounts made with social sign-in (decision 2),
+- **Social sign-in from the browser**, through the same flow. Works through the
+  account page that TizCat's sync button opens (2026-12-05); Google's sign-in
+  inside TizCat still to be tried.
+- **Sync passphrase** (live since 2026-12-05) for accounts made with social sign-in (decision 2),
   asked the first time sync is turned on.
 - **New-device email** whenever a TizCat signs in.
 - **"Sign out everywhere"** also signs out every browser.
@@ -175,6 +177,13 @@ Chromium change), history, open tabs.
   passphrase protects their sync. A forgotten passphrase deletes the
   synced copy, and the browser uploads it again (as a password reset
   does today). Local data on the computer is never lost.
+
+Built 2026-12-05 as written above, plus: Microsoft vouches for personal
+accounts' addresses, and for work and school accounts only when its token
+says the address's domain is verified (`xms_edov`); an account still
+waiting for confirmation is taken over by a vouched sign-in (its unconfirmed
+password goes); an account with no password is deleted with its email typed
+after a sign-in in the last 10 minutes.
 
 ## 6. Social sign-in providers
 

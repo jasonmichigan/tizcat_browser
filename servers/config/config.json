@@ -7,7 +7,8 @@
     "notificationAds": true,
     "turnstile": true,
     "email": true,
-    "sync": true
+    "sync": true,
+    "socialSignIn": true
   },
   "turnstile": {
     "siteKey": "0x4AAAAAAGX5wgd-ZJXcdUQO"

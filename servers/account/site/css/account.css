@@ -142,6 +142,36 @@ label.check input { margin-top: 4px; }
   font-weight: 600;
 }
 
+/* Sign in with Google, Microsoft or GitHub: plain buttons with each
+   company's own mark, as their branding rules ask. */
+.providers { display: grid; gap: 10px; margin: 0 0 8px; }
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.provider:hover { background: color-mix(in srgb, var(--text) 6%, var(--card)); }
+.provider img { flex: none; }
+.providers .hint { margin: 2px 0 0; }
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+@media (prefers-color-scheme: dark) { img.mono { filter: invert(1); } }
+
 form.inline { margin: 8px 0; }
 form + form, #password-form, #delete-form { margin-top: 12px; }
 .small-button { margin-top: 10px; padding: 6px 14px; font-weight: 500; }

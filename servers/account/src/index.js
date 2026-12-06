@@ -14,15 +14,24 @@
 //   POST   /v1/account/forgot-password      {email} -> a reset email
 //   POST   /v1/account/reset-password       {token, authKey, vaultKey}
 //   POST   /v1/account/change-password      {authKey, newAuthKey, vaultKey} (session)
-//   POST   /v1/account/unlock               {authKey} -> the locked sync key (session)
+//   POST   /v1/account/unlock               {authKey} -> the locked sync key (session); the
+//                                            password's key, or the sync passphrase's for an
+//                                            account with no password
+//   POST   /v1/account/sync-passphrase      {authKey, vaultKey, replace?}: an account with no
+//                                            password locks its sync key with a passphrase (session)
+//   GET    /v1/account/methods              its ways to sign in: password, providers (session)
+//   DELETE /v1/account/methods/<provider>   remove one, never the last (session)
 //   GET    /v1/account/me                   session cookie or device token
-//   DELETE /v1/account/me                   {authKey}: deletes the account (session)
+//   DELETE /v1/account/me                   {authKey}, or {email} for an account with no password
+//                                            signed in the last 10 minutes: deletes it (session)
 //   GET    /v1/account/devices              the TizCat browsers signed in (session)
 //   POST   /v1/account/devices              {name} -> a device token (session)
 //   DELETE /v1/account/devices/<id>         sign one out (session, or that device)
 //   GET    /v1/account/sync                 what is synced, by kind (session)
 //   POST   /v1/account/sync/clear           delete the synced copy (session)
 // Every answer is {ok: true, ...} or {ok: false, error: {code, message}}.
+// Sign in with Google, Microsoft or GitHub (oauth.js): GET /oauth/<provider>/
+// start and /callback, which end on the page with #oauth=<what happened>.
 // Passwords never arrive here: only keys made from them in the page
 // (shared\password.js). Synced data is locked with a key the server never
 // sees (shared\vault.js).
@@ -40,8 +49,11 @@ import { csp, error, httpsRedirect, json, readJson, secure } from "../../shared/
 import { sendMail } from "../../shared/mailer.js";
 import { KDF, normalizeEmail, validEmail, verifierFor } from "../../shared/password.js";
 import { check } from "../../shared/validate.js";
+import {
+  PROVIDERS, STATE_COOKIE, beginSignIn, clearStateCookie, enabledProviders, finishSignIn, providerName,
+} from "./oauth.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const ORIGIN = "https://account.tizcat.com";
 const COOKIE = "__Host-tz_session";
 const SESSION_DAYS = 30;
@@ -74,6 +86,20 @@ export default class AccountService extends WorkerEntrypoint {
       } catch (e) {
         console.error("account api", e && e.stack ? e.stack : e);
         return error(500, "server_error", "Something went wrong. Please try again.");
+      }
+    }
+    const oauth = url.pathname.match(/^\/oauth\/(google|microsoft|github)\/(start|callback)$/);
+    if (oauth) {
+      if (request.method !== "GET") {
+        return error(405, "method", "Use GET.");
+      }
+      try {
+        return await (oauth[2] === "start"
+          ? oauthStart(request, url, this.env, oauth[1])
+          : oauthCallback(request, url, this.env, oauth[1]));
+      } catch (e) {
+        console.error("oauth", e && e.stack ? e.stack : e);
+        return goTo(`/#oauth=failed&p=${oauth[1]}`, [clearStateCookie()]);
       }
     }
     if (url.pathname === "/health") {
@@ -183,6 +209,7 @@ async function removeAccount(env, userId) {
     env.DB.prepare("DELETE FROM devices WHERE user_id = ?1").bind(userId),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(userId),
     env.DB.prepare("DELETE FROM known_browsers WHERE user_id = ?1").bind(userId),
+    env.DB.prepare("DELETE FROM identities WHERE user_id = ?1").bind(userId),
     env.DB.prepare("DELETE FROM users WHERE id = ?1").bind(userId),
   ]);
 }
@@ -198,6 +225,8 @@ const ROUTES = {
   "POST /v1/account/reset-password": resetPassword,
   "POST /v1/account/change-password": changePassword,
   "POST /v1/account/unlock": unlock,
+  "POST /v1/account/sync-passphrase": setSyncPassphrase,
+  "GET /v1/account/methods": listMethods,
   "GET /v1/account/me": me,
   "DELETE /v1/account/me": deleteAccount,
   "GET /v1/account/devices": listDevices,
@@ -216,6 +245,10 @@ async function api(request, url, env) {
   const unlink = path.match(/^\/v1\/account\/devices\/(d_[A-Za-z0-9_-]{8,40})$/);
   if (unlink && request.method === "DELETE") {
     return unlinkDevice(request, env, unlink[1]);
+  }
+  const method = path.match(/^\/v1\/account\/methods\/([a-z]{2,20})$/);
+  if (method && request.method === "DELETE" && PROVIDERS[method[1]]) {
+    return removeMethod(request, env, method[1]);
   }
   return error(404, "not_found", "No such account call.");
 }
@@ -358,7 +391,8 @@ async function login(request, env, config) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
   const user = await env.DB.prepare(
-    "SELECT id, email, salt, verifier, email_verified, created_at, vault_key, suspended_at FROM users WHERE email = ?1",
+    "SELECT id, email, salt, verifier, kdf, sync_verifier, email_verified, created_at, vault_key, suspended_at " +
+    "FROM users WHERE email = ?1",
   ).bind(email).first();
   // A browser this account logged in from before skips the bot check.
   const remembered = !!user && (await rememberedFor(request, env)) === user.id;
@@ -383,14 +417,19 @@ async function login(request, env, config) {
 }
 
 async function startSession(env, user, status) {
+  return json({ ok: true, account: accountView(user), vaultKey: user.vault_key || null }, status, {
+    "set-cookie": await newSession(env, user.id),
+  });
+}
+
+// A new website session for the account; answers its cookie.
+async function newSession(env, userId) {
   const token = randomToken(32);
   const now = Date.now();
   await env.DB.prepare(
     "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)",
-  ).bind(await sha256(token), user.id, now, now + SESSION_DAYS * 86400_000).run();
-  return json({ ok: true, account: accountView(user), vaultKey: user.vault_key || null }, status, {
-    "set-cookie": `${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
-  });
+  ).bind(await sha256(token), userId, now, now + SESSION_DAYS * 86400_000).run();
+  return `${COOKIE}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 }
 
 async function logout(request, env) {
@@ -451,10 +490,13 @@ async function resetPassword(request, env, config) {
   await env.SYNC.wipe(link.user_id);
   const salt = randomToken(16);
   const verifier = await verifierFor(pepper(env), salt, body.authKey);
+  // An account that had no password gets one here; its sync passphrase
+  // goes, as the new password now locks the (new) sync key.
   await env.DB.batch([
     env.DB.prepare(
       "UPDATE users SET salt = ?2, verifier = ?3, kdf = ?4, vault_key = ?5, email_verified = 1, " +
-      "verified_at = COALESCE(verified_at, ?6), password_changed_at = ?6, updated_at = ?6 WHERE id = ?1",
+      "verified_at = COALESCE(verified_at, ?6), password_changed_at = ?6, updated_at = ?6, " +
+      "sync_salt = NULL, sync_verifier = NULL WHERE id = ?1",
     ).bind(link.user_id, salt, verifier, KDF, body.vaultKey, now),
     // The link proves the inbox, so any waiting sign-up links go too.
     env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(link.user_id),
@@ -503,7 +545,9 @@ async function changePassword(request, env, config) {
 }
 
 // The locked sync key again, for a page that no longer has it (to turn on
-// sync in a TizCat after the page was reloaded): the password is asked again.
+// sync in a TizCat after the page was reloaded, or after signing in with a
+// provider): the password is asked again, or, for an account with no
+// password, its sync passphrase.
 async function unlock(request, env, config) {
   const { body, fail } = await pageBody(request, env, config, "account.password", "Unlock");
   if (fail) {
@@ -516,10 +560,52 @@ async function unlock(request, env, config) {
   if (!(await limited(env.LOGIN_LIMITER, request, user.email))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
-  if (!(await passwordMatches(env, user, body.authKey))) {
-    return error(401, "wrong_password", "That password is not right.");
+  const password = hasPassword(user);
+  const lock = password ? user : user.sync_verifier ? { salt: user.sync_salt, verifier: user.sync_verifier } : null;
+  if (!(await passwordMatches(env, lock, body.authKey))) {
+    return error(401, "wrong_password", password ? "That password is not right." : "That sync passphrase is not right.");
   }
   return json({ ok: true, vaultKey: user.vault_key || null });
+}
+
+// An account with no password chooses a sync passphrase, which locks its
+// sync key as a password would (the page made the key and locked it). Set
+// once; `replace` is for a forgotten passphrase and, like a password reset,
+// clears the synced copy and signs out its TizCat browsers, which upload
+// their data again once sync is turned on with the new passphrase.
+async function setSyncPassphrase(request, env, config) {
+  const { body, fail } = await pageBody(request, env, config, "account.syncPassphrase", "Set sync passphrases");
+  if (fail) {
+    return fail;
+  }
+  const user = await sessionUser(request, env, true);
+  if (!user) {
+    return error(401, "logged_out", "Not logged in.");
+  }
+  if (!(await limited(env.LOGIN_LIMITER, request, user.email))) {
+    return error(429, "too_many", "Too many tries. Wait a minute and try again.");
+  }
+  if (hasPassword(user)) {
+    return error(409, "has_password", "Your password locks your sync. Use it to turn on sync.");
+  }
+  if (user.sync_verifier && body.replace !== true) {
+    return error(409, "passphrase_set", "You already chose a sync passphrase. Enter it to turn on sync.");
+  }
+  const now = Date.now();
+  const salt = randomToken(16);
+  const verifier = await verifierFor(pepper(env), salt, body.authKey);
+  const steps = [
+    env.DB.prepare(
+      "UPDATE users SET sync_salt = ?2, sync_verifier = ?3, vault_key = ?4, updated_at = ?5 WHERE id = ?1",
+    ).bind(user.id, salt, verifier, body.vaultKey, now),
+  ];
+  if (user.sync_verifier) {
+    await env.SYNC.wipe(user.id);
+    steps.push(env.DB.prepare("UPDATE devices SET revoked_at = ?2 WHERE user_id = ?1 AND revoked_at IS NULL")
+      .bind(user.id, now));
+  }
+  await env.DB.batch(steps);
+  return json({ ok: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -533,7 +619,7 @@ async function me(request, env) {
   const device = await deviceFor(env, bearer(request));
   if (device) {
     const user = await env.DB.prepare(
-      "SELECT id, email, email_verified, created_at FROM users WHERE id = ?1",
+      "SELECT id, email, email_verified, created_at, kdf, verifier, sync_verifier FROM users WHERE id = ?1",
     ).bind(device.accountId).first();
     if (user) {
       return json({ ok: true, account: accountView(user), device: { id: device.deviceId } });
@@ -542,8 +628,13 @@ async function me(request, env) {
   return error(401, "logged_out", "Not logged in.");
 }
 
+// With a password: the password. With none: the account's email typed, and
+// a sign-in at the provider in the last 10 minutes, so a browser left logged
+// in cannot delete the account on its own.
+const FRESH_SIGN_IN_MINUTES = 10;
+
 async function deleteAccount(request, env, config) {
-  const { body, fail } = await pageBody(request, env, config, "account.password", "Delete the account");
+  const { body, fail } = await pageBody(request, env, config, "account.delete", "Delete the account");
   if (fail) {
     return fail;
   }
@@ -554,8 +645,18 @@ async function deleteAccount(request, env, config) {
   if (!(await limited(env.LOGIN_LIMITER, request, user.email))) {
     return error(429, "too_many", "Too many tries. Wait a minute and try again.");
   }
-  if (!(await passwordMatches(env, user, body.authKey))) {
-    return error(401, "wrong_password", "That password is not right.");
+  if (hasPassword(user)) {
+    if (!(await passwordMatches(env, user, body.authKey || ""))) {
+      return error(401, "wrong_password", "That password is not right.");
+    }
+  } else {
+    if (normalizeEmail(body.email || "") !== user.email) {
+      return error(400, "wrong_email", "Type your account's email address exactly to confirm.");
+    }
+    if (Date.now() - user.session_at > FRESH_SIGN_IN_MINUTES * 60_000) {
+      return error(401, "sign_in_again",
+        `For your safety, sign in again first, then delete the account within ${FRESH_SIGN_IN_MINUTES} minutes.`);
+    }
   }
   await removeAccount(env, user.id);
   return json({ ok: true }, 200, { "set-cookie": clearCookie() });
@@ -640,6 +741,210 @@ async function syncClear(request, env) {
 }
 
 // ---------------------------------------------------------------------------
+// Sign in with Google, Microsoft or GitHub (oauth.js), and the account's
+// ways to sign in.
+//
+// Rules (docs\ACCOUNTS_PLAN.md, section 5):
+// - A provider account used before signs in to its TizCat account.
+// - A new one joins the TizCat account with the same email only when the
+//   provider vouches for the address (oauth.js says which do). It may also
+//   make a new account (already confirmed: the provider vouched), or take
+//   over one waiting for confirmation, whose unconfirmed password goes
+//   (whoever typed it never proved the inbox).
+// - When the provider does not vouch for the address, it cannot open or join
+//   an account by email; the person logs in with a password and adds the
+//   provider from the account page, which is safe because they proved the
+//   account first.
+// - At most one account at each provider per TizCat account; a provider
+//   account belongs to one TizCat account; the last way to sign in cannot
+//   be removed.
+
+const THEN = ["sync", "delete"];
+
+// A redirect within this site (or to a provider), with cookies to set.
+function goTo(location, cookies = []) {
+  const headers = new Headers({ location, "cache-control": "no-store" });
+  for (const cookie of cookies) {
+    headers.append("set-cookie", cookie);
+  }
+  return secure(new Response(null, { status: 303, headers }));
+}
+
+async function oauthStart(request, url, env, provider) {
+  const config = await liveConfig(env);
+  if (!liveProviders(env, config).includes(provider)) {
+    return goTo(`/#oauth=off&p=${provider}`);
+  }
+  const purpose = url.searchParams.get("purpose") === "link" ? "link" : "signin";
+  const asked = url.searchParams.get("then");
+  const then = THEN.includes(asked) ? asked : null;
+  let userId = null;
+  if (purpose === "link") {
+    const user = await sessionUser(request, env);
+    if (!user) {
+      return goTo(`/#oauth=logged-out&p=${provider}`);
+    }
+    userId = user.id;
+  }
+  const { location, cookie } = await beginSignIn(env, pepper(env), provider, { purpose, userId, then });
+  return goTo(location, [cookie]);
+}
+
+async function oauthCallback(request, url, env, provider) {
+  const clear = clearStateCookie();
+  const config = await liveConfig(env);
+  if (!liveProviders(env, config).includes(provider)) {
+    return goTo(`/#oauth=off&p=${provider}`, [clear]);
+  }
+  if (!(await limited(env.LOGIN_LIMITER, request, "oauth"))) {
+    return goTo(`/#oauth=too-many&p=${provider}`, [clear]);
+  }
+  const result = await finishSignIn(env, pepper(env), provider, url, readCookie(request, STATE_COOKIE));
+  if (result.fail) {
+    return goTo(`/#oauth=${result.fail}&p=${provider}`, [clear]);
+  }
+  return result.flow.k === "link"
+    ? linkMethod(request, env, provider, result.flow, result.profile, clear)
+    : signInWith(request, env, config, provider, result.flow, result.profile, clear);
+}
+
+async function signInWith(request, env, config, provider, flow, profile, clear) {
+  const now = Date.now();
+  const fields = "u.id, u.email, u.email_verified, u.created_at, u.suspended_at";
+  let user = await env.DB.prepare(
+    `SELECT ${fields} FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ?1 AND i.subject = ?2`,
+  ).bind(provider, profile.subject).first();
+  let made = false;
+  if (user) {
+    await env.DB.prepare(
+      "UPDATE identities SET last_used_at = ?3, email = COALESCE(?4, email) WHERE provider = ?1 AND subject = ?2",
+    ).bind(provider, profile.subject, now, profile.email).run();
+  } else {
+    if (!profile.emailVerified || !profile.email) {
+      return goTo(`/#oauth=unverified&p=${provider}`, [clear]);
+    }
+    const email = profile.email;
+    const existing = await env.DB.prepare(
+      "SELECT id, email, email_verified, created_at, suspended_at FROM users u WHERE email = ?1",
+    ).bind(email).first();
+    if (existing && existing.email_verified) {
+      const taken = await env.DB.prepare(
+        "SELECT 1 AS n FROM identities WHERE user_id = ?1 AND provider = ?2").bind(existing.id, provider).first();
+      if (taken) {
+        return goTo(`/#oauth=one-each&p=${provider}`, [clear]);
+      }
+      if (existing.suspended_at) {
+        return goTo(`/#oauth=suspended&p=${provider}`, [clear]);
+      }
+      await addIdentity(env, existing.id, provider, profile, now);
+      user = existing;
+    } else if (existing) {
+      await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE users SET salt = '', verifier = '', kdf = 'none', vault_key = NULL, email_verified = 1, " +
+          "verified_at = ?2, updated_at = ?2 WHERE id = ?1 AND email_verified = 0",
+        ).bind(existing.id, now),
+        env.DB.prepare("DELETE FROM email_tokens WHERE user_id = ?1").bind(existing.id),
+        identityInsert(env, existing.id, provider, profile, now),
+      ]);
+      user = { ...existing, email_verified: 1 };
+      made = true;
+    } else {
+      if (!config.features.signup) {
+        return goTo(`/#oauth=signup-closed&p=${provider}`, [clear]);
+      }
+      const id = "u_" + randomToken(12);
+      const inserted = await env.DB.prepare(
+        "INSERT INTO users (id, email, salt, verifier, kdf, vault_key, email_verified, created_at, updated_at, verified_at) " +
+        "VALUES (?1, ?2, '', '', 'none', NULL, 1, ?3, ?3, ?3) ON CONFLICT(email) DO NOTHING",
+      ).bind(id, email, now).run();
+      if (!inserted.meta.changes) {
+        return goTo(`/#oauth=failed&p=${provider}`, [clear]);
+      }
+      await addIdentity(env, id, provider, profile, now);
+      user = { id, email, email_verified: 1, created_at: now, suspended_at: null };
+      made = true;
+    }
+  }
+  if (user.suspended_at) {
+    return goTo(`/#oauth=suspended&p=${provider}`, [clear]);
+  }
+  if (!user.email_verified) {
+    return goTo(`/#oauth=failed&p=${provider}`, [clear]);
+  }
+  const session = await newSession(env, user.id);
+  const known = await rememberBrowser(request, env, user.id);
+  const then = flow.t ? `&then=${flow.t}` : "";
+  return goTo(`/#oauth=${made ? "welcome" : "ok"}&p=${provider}${then}`, [clear, session, known]);
+}
+
+async function linkMethod(request, env, provider, flow, profile, clear) {
+  const user = await sessionUser(request, env);
+  if (!user || user.id !== flow.u) {
+    return goTo(`/#oauth=logged-out&p=${provider}`, [clear]);
+  }
+  const owner = await env.DB.prepare(
+    "SELECT user_id FROM identities WHERE provider = ?1 AND subject = ?2").bind(provider, profile.subject).first();
+  if (owner) {
+    return goTo(`/#oauth=${owner.user_id === user.id ? "already" : "taken"}&p=${provider}`, [clear]);
+  }
+  const mine = await env.DB.prepare(
+    "SELECT 1 AS n FROM identities WHERE user_id = ?1 AND provider = ?2").bind(user.id, provider).first();
+  if (mine) {
+    return goTo(`/#oauth=one-each&p=${provider}`, [clear]);
+  }
+  await addIdentity(env, user.id, provider, profile, Date.now());
+  return goTo(`/#oauth=added&p=${provider}`, [clear]);
+}
+
+function identityInsert(env, userId, provider, profile, now) {
+  return env.DB.prepare(
+    "INSERT INTO identities (provider, subject, user_id, email, created_at, last_used_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+  ).bind(provider, profile.subject, userId, profile.email || null, now);
+}
+
+async function addIdentity(env, userId, provider, profile, now) {
+  await identityInsert(env, userId, provider, profile, now).run();
+}
+
+async function listMethods(request, env, config) {
+  const user = await sessionUser(request, env);
+  if (!user) {
+    return error(401, "logged_out", "Not logged in.");
+  }
+  const rows = await env.DB.prepare(
+    "SELECT provider, email, created_at, last_used_at FROM identities WHERE user_id = ?1 ORDER BY created_at",
+  ).bind(user.id).all();
+  return json({
+    ok: true,
+    password: hasPassword(user),
+    methods: rows.results.map((r) => ({
+      provider: r.provider, name: providerName(r.provider), email: r.email, addedAt: r.created_at, lastUsedAt: r.last_used_at,
+    })),
+    available: liveProviders(env, config),
+  });
+}
+
+async function removeMethod(request, env, provider) {
+  if (!sameOrigin(request)) {
+    return error(403, "bad_origin", "Change ways to sign in on account.tizcat.com.");
+  }
+  const user = await sessionUser(request, env);
+  if (!user) {
+    return error(401, "logged_out", "Not logged in.");
+  }
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM identities WHERE user_id = ?1").bind(user.id).first();
+  const others = (count ? count.n : 0) - 1 + (hasPassword(user) ? 1 : 0);
+  if (others < 1) {
+    return error(409, "last_method",
+      "This is your only way to sign in, so it cannot be removed. Add another one first.");
+  }
+  const gone = await env.DB.prepare("DELETE FROM identities WHERE user_id = ?1 AND provider = ?2")
+    .bind(user.id, provider).run();
+  return gone.meta.changes ? json({ ok: true }) : error(404, "not_found", "That is not one of your ways to sign in.");
+}
+
+// ---------------------------------------------------------------------------
 // Email links
 
 async function newEmailToken(env, userId, kind, lifetime, creds = {}) {
@@ -692,8 +997,23 @@ function testPart(sent) {
 // ---------------------------------------------------------------------------
 // Helpers
 
+// password: whether it has one. syncLock: what locks its sync key, so the
+// page knows what to ask for: "password", "passphrase", or "none" (an
+// account with no password that has not chosen a sync passphrase yet).
 function accountView(user) {
-  return { email: user.email, verified: !!user.email_verified, createdAt: user.created_at };
+  const password = hasPassword(user);
+  return {
+    email: user.email,
+    verified: !!user.email_verified,
+    createdAt: user.created_at,
+    password,
+    syncLock: password ? "password" : user.sync_verifier ? "passphrase" : "none",
+  };
+}
+
+// Accounts made with a provider have kdf 'none' and no verifier.
+function hasPassword(user) {
+  return !!user && user.kdf !== "none" && !!user.verifier;
 }
 
 function pepper(env) {
@@ -729,12 +1049,16 @@ function clearCookie() {
 }
 
 function cookieToken(request, cookieName = COOKIE) {
+  const value = readCookie(request, cookieName);
+  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
+}
+
+function readCookie(request, cookieName) {
   const cookies = request.headers.get("cookie") || "";
   for (const part of cookies.split(";")) {
     const [name, ...rest] = part.trim().split("=");
     if (name === cookieName) {
-      const value = rest.join("=");
-      return /^[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
+      return rest.join("=");
     }
   }
   return null;
@@ -754,8 +1078,9 @@ async function sessionUser(request, env, full = false) {
     return null;
   }
   const fields = full
-    ? "u.id, u.email, u.email_verified, u.created_at, u.salt, u.verifier, u.vault_key"
-    : "u.id, u.email, u.email_verified, u.created_at";
+    ? "u.id, u.email, u.email_verified, u.created_at, u.salt, u.verifier, u.kdf, u.vault_key, " +
+      "u.sync_salt, u.sync_verifier, s.created_at AS session_at"
+    : "u.id, u.email, u.email_verified, u.created_at, u.verifier, u.kdf, u.sync_verifier";
   return env.DB.prepare(
     `SELECT ${fields} FROM sessions s JOIN users u ON u.id = s.user_id ` +
     "WHERE s.token_hash = ?1 AND s.expires_at > ?2",
@@ -785,10 +1110,15 @@ async function deviceFor(env, token) {
 // is in every page that shows the widget) while the check is on.
 // Also whether this browser is remembered by an account (not which one):
 // the page then tries a log-in without the check first.
+// And which sign-in buttons to show (providers set up and switched on).
 async function pageChecks(request, env, config) {
   const siteKey = config.features.turnstile && config.turnstile && config.turnstile.siteKey;
   const knownBrowser = siteKey ? !!(await rememberedFor(request, env)) : false;
-  return json({ ok: true, turnstile: siteKey ? { siteKey } : null, knownBrowser });
+  return json({ ok: true, turnstile: siteKey ? { siteKey } : null, knownBrowser, providers: liveProviders(env, config) });
+}
+
+function liveProviders(env, config) {
+  return config.features.socialSignIn ? enabledProviders(env) : [];
 }
 
 // The account that remembers this browser (its id), or null.

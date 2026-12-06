@@ -26,6 +26,15 @@
     <section id="view-login" class="card" hidden>
       <h1>Log in to TizCat</h1>
       <p id="login-notice" class="note" role="status" hidden></p>
+      <div class="providers" hidden>
+        <a class="provider" data-provider="google" href="/oauth/google/start" hidden><img src="/img/google.svg" width="18" height="18" alt=""><span>Continue with Google</span></a>
+        <a class="provider" data-provider="microsoft" href="/oauth/microsoft/start" hidden><img src="/img/microsoft.svg" width="18" height="18" alt=""><span>Continue with Microsoft</span></a>
+        <a class="provider" data-provider="github" href="/oauth/github/start" hidden><img class="mono" src="/img/github.svg" width="18" height="18" alt=""><span>Continue with GitHub</span></a>
+        <p class="hint small">New to TizCat? These buttons also create your account. By continuing, you agree to TizCat's
+          <a href="https://www.tizcat.com/terms" target="_blank" rel="noopener">Terms of Service</a> and
+          <a href="https://www.tizcat.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+        <p class="or"><span>or with your email</span></p>
+      </div>
       <form id="login-form" novalidate>
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password
@@ -46,6 +55,15 @@
     <section id="view-signup" class="card" hidden>
       <h1>Create your TizCat account</h1>
       <p class="muted">Sync your bookmarks and settings between your TizCat browsers, and use TizCat Rewards and JibWallet.</p>
+      <div class="providers" hidden>
+        <a class="provider" data-provider="google" href="/oauth/google/start" hidden><img src="/img/google.svg" width="18" height="18" alt=""><span>Continue with Google</span></a>
+        <a class="provider" data-provider="microsoft" href="/oauth/microsoft/start" hidden><img src="/img/microsoft.svg" width="18" height="18" alt=""><span>Continue with Microsoft</span></a>
+        <a class="provider" data-provider="github" href="/oauth/github/start" hidden><img class="mono" src="/img/github.svg" width="18" height="18" alt=""><span>Continue with GitHub</span></a>
+        <p class="hint small">By continuing, you agree to TizCat's
+          <a href="https://www.tizcat.com/terms" target="_blank" rel="noopener">Terms of Service</a> and
+          <a href="https://www.tizcat.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+        <p class="or"><span>or with your email</span></p>
+      </div>
       <form id="signup-form" novalidate>
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
         <label>Password <span class="hint">(at least 10 characters)</span>
@@ -113,7 +131,13 @@
 
     <section id="view-account" class="card wide" hidden>
       <h1>Your TizCat account</h1>
+      <p id="account-notice" class="note" role="status" hidden></p>
       <p><span class="muted">Logged in as</span> <strong id="account-email"></strong></p>
+
+      <h2>Ways to sign in</h2>
+      <ul id="method-list" class="devices"></ul>
+      <div id="method-add" class="actions tight"></div>
+      <p id="method-message" class="message" role="alert"></p>
 
       <h2>Sync in this browser</h2>
       <div id="sync-box">
@@ -122,9 +146,23 @@
           choices, JibWallet) are saved to your account, encrypted with your password so only you can read them,
           and come back when you sign in to TizCat on another computer.</p>
         <form id="sync-unlock" class="inline" novalidate hidden>
-          <label>Your password, to turn on sync
+          <label><span id="sync-unlock-label">Your password, to turn on sync</span>
             <input name="password" type="password" autocomplete="current-password" required></label>
         </form>
+        <form id="passphrase-form" novalidate hidden>
+          <p class="hint small">Your account has no password, so a sync passphrase that you choose locks what TizCat
+            syncs. Only you know it, so not even TizCat can read your synced data. If you forget it, you can choose
+            a new one, but the synced copy is then cleared and uploaded again from your TizCat browsers.</p>
+          <label>Sync passphrase <span class="hint">(at least 10 characters)</span>
+            <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+          <label>Confirm sync passphrase<input name="password2" type="password" autocomplete="new-password" required></label>
+          <p class="message" role="alert"></p>
+          <div class="actions tight">
+            <button type="submit">Save and turn on sync</button>
+            <button type="button" class="secondary cancel">Cancel</button>
+          </div>
+        </form>
+        <p id="passphrase-forgot" class="small" hidden><a href="#" id="passphrase-reset">Forgot your sync passphrase?</a></p>
         <div class="actions tight">
           <button id="sync-on" type="button" hidden>Turn on sync</button>
           <button id="sync-open" type="button" class="secondary" hidden>Sync settings</button>
@@ -141,6 +179,9 @@
       <ul id="device-list" class="devices"></ul>
 
       <h2>Password</h2>
+      <p id="password-none" class="muted" hidden><span id="password-none-who">Your account has no TizCat password.</span>
+        To add one, log out and use "Forgot your password?" on the log-in page (this also clears your synced copy, as
+        any password reset does).</p>
       <button id="password-open" type="button" class="secondary">Change password</button>
       <form id="password-form" novalidate hidden>
         <label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
@@ -165,8 +206,10 @@
       <form id="delete-form" novalidate hidden>
         <p class="note">Deleting your account also deletes your synced data and your TizCat Rewards points.
           This cannot be undone. Your TizCat browsers keep what they have.</p>
-        <label>Your password<input name="password" type="password" autocomplete="current-password" required></label>
+        <label id="delete-password">Your password<input name="password" type="password" autocomplete="current-password"></label>
+        <label id="delete-email" hidden>Type your email address to confirm<input name="email" type="email" autocomplete="off"></label>
         <p class="message" role="alert"></p>
+        <div id="delete-again" class="actions tight" hidden></div>
         <div class="actions tight">
           <button type="submit" class="danger">Delete my account for good</button>
           <button type="button" class="secondary cancel">Cancel</button>

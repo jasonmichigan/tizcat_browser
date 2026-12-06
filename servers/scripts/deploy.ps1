@@ -6,7 +6,8 @@
 # live settings, no deploy); secrets (makes and sets the account part's
 # secrets: the password pepper and the tests' secret, once); admin-secrets
 # (sets the admin page's Access audience tag, ACCESS_AUD, from secrets.json);
-# mail-key (asks for the outside email provider's API key and sets it, see
+# oauth-secrets (sets the Google, Microsoft and GitHub sign-in apps' IDs and
+# secrets on the account part, from secrets.json); mail-key (asks for the outside email provider's API key and sets it, see
 # SERVICES.md); health (asks every part how it is); all (everything, in the
 # order the service bindings need: rewards, wallet, sync, account, admin,
 # ads, api, web, config).
@@ -103,6 +104,28 @@ function Set-AdminSecrets {
   Put-Secret "ACCESS_AUD" $aud "admin"
 }
 
+# The sign-in apps' IDs and secrets (Google, Microsoft, GitHub; handed over
+# in new-keys.txt, kept in secrets.json as GOOGLE_CLIENT_ID,
+# GOOGLE_CLIENT_SECRET and so on). Each provider's button appears on
+# account.tizcat.com once both of its values are set.
+function Set-OAuthSecrets {
+  if (-not (Test-Path $secretFile)) { throw "no $secretFile" }
+  $secrets = Get-Content $secretFile -Raw | ConvertFrom-Json
+  $set = 0
+  foreach ($p in @("GOOGLE", "MICROSOFT", "GITHUB")) {
+    $id = [string]$secrets."$($p)_CLIENT_ID"
+    $secret = [string]$secrets."$($p)_CLIENT_SECRET"
+    if ($id -and $secret) {
+      Put-Secret "$($p)_CLIENT_ID" $id
+      Put-Secret "$($p)_CLIENT_SECRET" $secret
+      $set++
+    } else {
+      "skipped $p (not in secrets.json)"
+    }
+  }
+  "set $set of 3 sign-in providers"
+}
+
 # The outside email provider's key (Resend or Brevo), typed in hidden: it is
 # set on the account part only, never written to a file or shown.
 function Set-MailKey {
@@ -140,6 +163,7 @@ switch ($Part) {
   "config" { Push-Config }
   "secrets" { Set-Secrets }
   "admin-secrets" { Set-AdminSecrets }
+  "oauth-secrets" { Set-OAuthSecrets }
   "mail-key" { Set-MailKey }
   "health" { Show-Health }
   default { Deploy-Part $Part }

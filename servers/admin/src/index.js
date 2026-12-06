@@ -22,6 +22,9 @@ import { randomToken } from "../../shared/crypto.js";
 import { staffFor } from "./access.js";
 import { CSS, chart, dayOf, esc, page, plural, statusOf, tag, when } from "./views.js";
 
+// The sign-in providers (servers\account\src\oauth.js).
+const PROVIDERS = { google: "Google", microsoft: "Microsoft", github: "GitHub" };
+
 export const VERSION = "0.1.0";
 export const HOST = "admin.tizcat.com";
 const ORIGIN = `https://${HOST}`;
@@ -113,6 +116,13 @@ async function overview(env, staff, url) {
   const linked = await env.DB.prepare(
     "SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS accounts FROM devices WHERE revoked_at IS NULL",
   ).first();
+  // Ways to sign in: a password (accounts made with a provider have none,
+  // kdf 'none') and each provider. An account can have several.
+  const withPassword = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM users WHERE kdf != 'none'").first();
+  const byProvider = await env.DB.prepare(
+    "SELECT provider, COUNT(*) AS n FROM identities GROUP BY provider").all();
+  const providerCount = (p) => (byProvider.results.find((r) => r.provider === p) || { n: 0 }).n;
   const recent = await env.DB.prepare(
     "SELECT created_at FROM users WHERE created_at > ?1 ORDER BY created_at LIMIT 20000",
   ).bind(now - 31 * DAY_MS).all();
@@ -156,9 +166,10 @@ Active means a log-in on account.tizcat.com or a TizCat browser syncing.</p>
 <h2>How people sign in</h2>
 <div class="wrap"><table>
 <tr><th>Method</th><th>Accounts</th></tr>
-<tr><td>Email and password</td><td>${totals.total}</td></tr>
-<tr><td>Google, Microsoft, GitHub</td><td>not added yet</td></tr>
+<tr><td>Email and password</td><td>${withPassword.n}</td></tr>
+${Object.entries(PROVIDERS).map(([p, name]) => `<tr><td>${name}</td><td>${providerCount(p)}</td></tr>`).join("")}
 </table></div>
+<p class="note">An account can have several ways to sign in, so these can add up to more than the accounts.</p>
 </div>`;
   return page({ title: "Overview", staff, current: "overview", body, flash: flashFor(url) });
 }
@@ -307,8 +318,8 @@ async function usersCsv(env, staff, url) {
 
 async function userPage(env, staff, url, id) {
   const user = await env.DB.prepare(
-    "SELECT id, email, email_verified, created_at, verified_at, password_changed_at, updated_at, suspended_at " +
-    "FROM users WHERE id = ?1",
+    "SELECT id, email, email_verified, created_at, verified_at, password_changed_at, updated_at, suspended_at, " +
+    "kdf, sync_verifier FROM users WHERE id = ?1",
   ).bind(id).first();
   if (!user) {
     return page({
@@ -317,7 +328,7 @@ async function userPage(env, staff, url, id) {
     });
   }
   const now = Date.now();
-  const [devices, sessions, known, links, actions] = await env.DB.batch([
+  const [devices, sessions, known, links, actions, identities] = await env.DB.batch([
     env.DB.prepare(
       "SELECT id, name, created_at, last_seen_at, revoked_at FROM devices WHERE user_id = ?1 " +
       "ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT 50").bind(id),
@@ -332,7 +343,15 @@ async function userPage(env, staff, url, id) {
       "WHERE user_id = ?1 AND used_at IS NULL AND expires_at > ?2 GROUP BY kind").bind(id, now),
     env.DB.prepare(
       "SELECT at, staff, action, detail FROM admin_actions WHERE user_id = ?1 ORDER BY at DESC LIMIT 50").bind(id),
+    env.DB.prepare(
+      "SELECT provider, email, created_at, last_used_at FROM identities WHERE user_id = ?1 ORDER BY created_at").bind(id),
   ]);
+  // Its ways to sign in. The provider's own ID for the person is not shown.
+  const ways = [
+    ...(user.kdf !== "none" ? ["Email and password"] : []),
+    ...identities.results.map((i) => `${PROVIDERS[i.provider] || i.provider}${i.email ? ` (${i.email})` : ""}, ` +
+      `added ${when(i.created_at)}, last used ${when(i.last_used_at)}`),
+  ];
   let synced = null;
   try {
     synced = await env.SYNC.summary(id);
@@ -375,7 +394,8 @@ async function userPage(env, staff, url, id) {
 <dt>Account ID</dt><dd>${esc(user.id)}</dd>
 <dt>Signed up</dt><dd>${esc(when(user.created_at))}</dd>
 <dt>Email confirmed</dt><dd>${user.email_verified ? esc(when(user.verified_at)) : "not yet"}</dd>
-<dt>Sign-in method</dt><dd>Email and password</dd>
+<dt>Ways to sign in</dt><dd>${ways.length ? ways.map(esc).join("<br>") : "none"}</dd>
+${user.kdf === "none" ? `<dt>Sync locked with</dt><dd>${user.sync_verifier ? "a sync passphrase" : "nothing yet (no passphrase chosen)"}</dd>` : ""}
 <dt>Last log-in on the website</dt><dd>${esc(when(lastLogin))}</dd>
 <dt>Logged in now</dt><dd>${plural(sessions.results[0].n, "session")}; ${plural(known.results[0].n, "remembered browser")}</dd>
 <dt>Password last changed</dt><dd>${esc(when(user.password_changed_at))}</dd>

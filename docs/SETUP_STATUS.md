@@ -11,10 +11,10 @@ here. The click-by-click guide these steps come from is
 
 | Service | State |
 |---|---|
-| Cloudflare | tizcat.com on the Free plan; 7 Workers live; Email Routing still receives hamid@ and ramona@ and forwards to Gmail; Turnstile on for the account forms; Zero Trust team `tizcat` on the Free plan (2026-12-05) |
+| Cloudflare | tizcat.com on the Free plan; 8 Workers live; Email Routing still receives hamid@ and ramona@ and forwards to Gmail; Turnstile on for the account forms; Zero Trust team `tizcat` on the Free plan (2026-12-05) |
 | Resend | tizcat.com **Verified**; sends TizCat's account emails; 4 emails sent so far, all delivered |
 | Zoho | A personal Zoho mailbox (an @zohomail.com address) exists and works. tizcat.com is **not connected** to Zoho, by choice for now (2026-11-28): mail stays in Gmail until TizCat grows |
-| TizCat accounts | Sign-up works end to end. hamid@tizcat.com: his TizCat is linked and syncs (a bookmark test passed). ramona@tizcat.com: made and confirmed, no browser yet |
+| TizCat accounts | Sign-up works end to end, with email or with Google, Microsoft or GitHub (2026-12-05). hamid@tizcat.com: his TizCat is linked and syncs (a bookmark test passed). ramona@tizcat.com: made and confirmed, no browser yet |
 
 ## Cloudflare
 
@@ -97,13 +97,15 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | 8. Connect your TizCat | Done 2026-11-28: account hamid@tizcat.com, sync on, first upload stored. 8.3 (a second TizCat) when there is one |
 | 9. Turnstile | Done 2026-11-28: widget made, keys handed over, the check on and tested |
 | 10. Cloudflare Access for the admin page | Done 2026-12-05: team, One-time PIN, the TizCat admin lock and its policy made; both values handed over. The admin page was built for you the same day |
-| 11. Google, Microsoft, GitHub sign-in | No keys handed over (developer apps may exist but are not visible here) |
+| 11. Google, Microsoft, GitHub sign-in | Done 2026-12-05: all three apps made and their keys handed over, each tested against the company itself (ID, secret and return address); the buttons are live on account.tizcat.com the same day. Microsoft first needed the free Azure sign-up, which made TizCat's own directory. The Microsoft secret expires on 2028-12-04 |
 | 12. LinkedIn, Facebook | Later, as planned |
 
 ## Next, in order
 
-1. Part 11 (sign-in apps). The admin page at admin.tizcat.com is live (2026-12-05).
-2. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
+1. Try each sign-in button once on account.tizcat.com (the last step of Part 11).
+2. Part 12 (LinkedIn, Facebook) waits for a TizCat LinkedIn page and the data-deletion page; Part 13 waits for
+   your go-ahead.
+3. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
    turned off, Zoho's three MX records and the SPF record
    `v=spf1 include:zohomail.com ~all` go in at tizcat.com; Resend keeps
    working, since its own SPF sits on `send.tizcat.com`.

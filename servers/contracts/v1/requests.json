@@ -156,6 +156,42 @@
       }
     }
   },
+  "account.syncPassphrase": {
+    "type": "object",
+    "required": [
+      "authKey",
+      "vaultKey"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "authKey": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "vaultKey": {
+        "type": "string",
+        "pattern": "^v1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{64}$"
+      },
+      "replace": {
+        "type": "boolean"
+      }
+    }
+  },
+  "account.delete": {
+    "type": "object",
+    "required": [],
+    "additionalProperties": false,
+    "properties": {
+      "authKey": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+      },
+      "email": {
+        "type": "string",
+        "maxLength": 254
+      }
+    }
+  },
   "ads.event": {
     "type": "object",
     "required": [

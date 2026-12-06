@@ -18,6 +18,8 @@ servers/cloudflare.txt
 *api*key*
 *apikey*
 *secret*.txt
+# Google's downloadable sign-in app file (client ID and secret).
+client_secret*.json
 *password*.txt
 
 # Made again by the tests on every run.

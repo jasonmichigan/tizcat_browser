@@ -8,6 +8,7 @@ quickly, the security design and the limits are in `..\docs\SERVICES.md`.
     powershell -ExecutionPolicy Bypass -File servers\scripts\deploy.ps1 <part|all|config|secrets|health>
     node servers\tests\servers.test.mjs
     node --test servers\tests\admin.test.mjs
+    node --test servers\tests\oauth.test.mjs
     node servers\tests\smoke.mjs
 
 `cloudflare.txt` here holds your Cloudflare login. Nothing uses its
