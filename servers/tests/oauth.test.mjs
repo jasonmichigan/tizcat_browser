@@ -33,6 +33,10 @@ const env = {
   MICROSOFT_CLIENT_SECRET: "test-microsoft-secret",
   GITHUB_CLIENT_ID: "Ov23testtesttesttest",
   GITHUB_CLIENT_SECRET: "0123456789abcdef0123456789abcdef01234567",
+  LINKEDIN_CLIENT_ID: "86testlinkedin",
+  LINKEDIN_CLIENT_SECRET: "WPL_AP1.testtesttest.secret==",
+  FACEBOOK_APP_ID: "1234567890123456",
+  FACEBOOK_APP_SECRET: "fedcba9876543210fedcba9876543210",
 };
 const worker = new AccountService({}, env);
 
@@ -42,14 +46,30 @@ const seen = [];             // every request TizCat made to a provider
 const enc = (obj) => toBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
 const jwt = (claims) => `${enc({ alg: "RS256", kid: "x" })}.${enc(claims)}.c2lnbmF0dXJl`;
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
-const SECRETS = { google: env.GOOGLE_CLIENT_SECRET, microsoft: env.MICROSOFT_CLIENT_SECRET, github: env.GITHUB_CLIENT_SECRET };
-const IDS = { google: env.GOOGLE_CLIENT_ID, microsoft: env.MICROSOFT_CLIENT_ID, github: env.GITHUB_CLIENT_ID };
+const SECRETS = {
+  google: env.GOOGLE_CLIENT_SECRET, microsoft: env.MICROSOFT_CLIENT_SECRET, github: env.GITHUB_CLIENT_SECRET,
+  linkedin: env.LINKEDIN_CLIENT_SECRET, facebook: env.FACEBOOK_APP_SECRET,
+};
+const IDS = {
+  google: env.GOOGLE_CLIENT_ID, microsoft: env.MICROSOFT_CLIENT_ID, github: env.GITHUB_CLIENT_ID,
+  linkedin: env.LINKEDIN_CLIENT_ID, facebook: env.FACEBOOK_APP_ID,
+};
 const TOKEN_URLS = {
   "https://oauth2.googleapis.com/token": "google",
   "https://login.microsoftonline.com/common/oauth2/v2.0/token": "microsoft",
   "https://github.com/login/oauth/access_token": "github",
+  "https://www.linkedin.com/oauth/v2/accessToken": "linkedin",
+  "https://graph.facebook.com/oauth/access_token": "facebook",
 };
+const PKCE = ["google", "microsoft", "github"];
 let githubUser = null;
+let linkedinUser = null;
+let facebookUser = null;
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function facebookProof(token) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.FACEBOOK_APP_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token)));
+}
 
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input.url;
@@ -59,10 +79,11 @@ globalThis.fetch = async (input, init = {}) => {
     const form = new URLSearchParams(String(init.body));
     const code = pending.get(form.get("code"));
     const challenge = toBase64Url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(form.get("code_verifier") || "")));
+    const pkceOk = PKCE.includes(provider) ? challenge === code?.challenge : !form.has("code_verifier");
     if (!code || code.provider !== provider || form.get("client_id") !== IDS[provider]
         || form.get("client_secret") !== SECRETS[provider]
         || form.get("redirect_uri") !== `${ORIGIN}/oauth/${provider}/callback`
-        || form.get("grant_type") !== "authorization_code" || challenge !== code.challenge) {
+        || form.get("grant_type") !== "authorization_code" || !pkceOk) {
       return reply({ error: "invalid_grant" }, provider === "github" ? 200 : 400);
     }
     pending.delete(form.get("code"));
@@ -78,8 +99,27 @@ globalThis.fetch = async (input, init = {}) => {
         iss: `https://login.microsoftonline.com/${tid}/v2.0`, aud: env.MICROSOFT_CLIENT_ID, exp: now + 3600,
         iat: now, nonce: code.nonce, tid, ...code.claims }) });
     }
+    if (provider === "linkedin") {
+      linkedinUser = code.claims;
+      return reply({ access_token: "li_test", expires_in: 5184000, scope: "openid,profile,email", token_type: "Bearer", id_token: "x.y.z" });
+    }
+    if (provider === "facebook") {
+      facebookUser = code.claims;
+      return reply({ access_token: "fb_test", token_type: "bearer", expires_in: 5183944 });
+    }
     githubUser = code.claims;
     return reply({ access_token: "gho_test", token_type: "bearer", scope: "read:user,user:email" });
+  }
+  if (url === "https://api.linkedin.com/v2/userinfo") {
+    assert.equal(init.headers.authorization, "Bearer li_test");
+    return reply({ name: "Lin Kedin", ...linkedinUser });
+  }
+  if (url.startsWith("https://graph.facebook.com/me?")) {
+    const q = new URL(url).searchParams;
+    assert.equal(q.get("access_token"), "fb_test");
+    assert.equal(q.get("appsecret_proof"), await facebookProof("fb_test"), "the app secret proof");
+    assert.equal(q.get("fields"), "id,name,email");
+    return reply({ name: "Face Book", ...facebookUser });
   }
   if (url === "https://api.github.com/user") {
     assert.equal(init.headers.authorization, "Bearer gho_test");
@@ -162,12 +202,12 @@ db.db.prepare("INSERT INTO users (id, email, salt, verifier, kdf, vault_key, ema
 
 test("start: the buttons offered, and what is sent to the provider", async () => {
   const checks = await (await request("/v1/account/checks")).json();
-  assert.deepEqual(checks.providers, ["google", "microsoft", "github"]);
+  assert.deepEqual(checks.providers, ["google", "microsoft", "github", "linkedin", "facebook"]);
   const noKeys = new AccountService({}, { ...env, GITHUB_CLIENT_SECRET: "" });
   const fewer = await (await noKeys.fetch(new Request(`${ORIGIN}/v1/account/checks`))).json();
-  assert.deepEqual(fewer.providers, ["google", "microsoft"], "a provider without its secret has no button");
+  assert.deepEqual(fewer.providers, ["google", "microsoft", "linkedin", "facebook"], "a provider without its secret has no button");
 
-  for (const [provider, host] of [["google", "accounts.google.com"], ["microsoft", "login.microsoftonline.com"], ["github", "github.com"]]) {
+  for (const [provider, host] of [["google", "accounts.google.com"], ["microsoft", "login.microsoftonline.com"], ["github", "github.com"], ["linkedin", "www.linkedin.com"], ["facebook", "www.facebook.com"]]) {
     const res = await request(`/oauth/${provider}/start`);
     assert.equal(res.status, 303);
     const to = new URL(res.headers.get("location"));
@@ -176,10 +216,14 @@ test("start: the buttons offered, and what is sent to the provider", async () =>
     assert.equal(q.get("client_id"), IDS[provider]);
     assert.equal(q.get("redirect_uri"), `${ORIGIN}/oauth/${provider}/callback`, "the return address registered with the provider");
     assert.equal(q.get("response_type"), "code");
-    assert.equal(q.get("code_challenge_method"), "S256");
-    assert.match(q.get("code_challenge"), /^[A-Za-z0-9_-]{43}$/);
+    if (PKCE.includes(provider)) {
+      assert.equal(q.get("code_challenge_method"), "S256");
+      assert.match(q.get("code_challenge"), /^[A-Za-z0-9_-]{43}$/);
+    } else {
+      assert.equal(q.get("code_challenge"), null, `${provider} takes no PKCE for web apps`);
+    }
     assert.match(q.get("state"), /^[A-Za-z0-9_-]{32}$/);
-    assert.equal(!!q.get("nonce"), provider !== "github", "OpenID providers get a nonce");
+    assert.equal(!!q.get("nonce"), provider === "google" || provider === "microsoft", "OpenID providers get a nonce");
     assert.ok(!res.headers.get("location").includes(SECRETS[provider]), "the secret never goes to the browser");
     const line = cookieLine(res, "__Host-tz_oauth");
     for (const part of ["Path=/", "Secure", "HttpOnly", "SameSite=Lax", "Max-Age=600"]) {
@@ -187,7 +231,7 @@ test("start: the buttons offered, and what is sent to the provider", async () =>
     }
   }
   assert.equal((await request("/oauth/google/start", { method: "POST" })).status, 405);
-  assert.equal((await request("/oauth/yahoo/start")).status, 404, "only the three providers");
+  assert.equal((await request("/oauth/yahoo/start")).status, 404, "only the five providers");
 });
 
 test("google: a first sign-in makes a confirmed account with no password", async () => {
@@ -251,6 +295,33 @@ test("joining by email: only when the provider vouches for the address", async (
   assert.equal((await signIn("microsoft", { sub: "m-w2", tid: "aaaaaaaa-0000-0000-0000-000000000002", email: "kim@contoso.com", xms_edov: true })).location, "/#oauth=welcome&p=microsoft");
   assert.equal((await signIn("github", { id: 503, emails: [{ email: "Dev@Example.com", primary: true, verified: true }] })).location, "/#oauth=welcome&p=github");
   assert.ok(userBy("lee@hotmail.com") && userBy("kim@contoso.com") && userBy("dev@example.com"));
+});
+
+test("linkedin vouches like Google; facebook never does, so it is added from the account page", async () => {
+  // LinkedIn: a confirmed address opens an account; an unconfirmed one does not.
+  const li = await signIn("linkedin", { sub: "li-1", email: "Lin@Example.com", email_verified: true });
+  assert.equal(li.location, "/#oauth=welcome&p=linkedin");
+  assert.deepEqual(identitiesOf(userBy("lin@example.com").id), [{ provider: "linkedin", subject: "li-1", email: "lin@example.com" }]);
+  assert.equal((await signIn("linkedin", { sub: "li-2", email: "alice@example.com", email_verified: false })).location,
+    "/#oauth=unverified&p=linkedin");
+  assert.equal((await signIn("linkedin", { sub: "li-1", email: "lin@example.com", email_verified: true })).location,
+    "/#oauth=ok&p=linkedin");
+
+  // Facebook: cannot open an account or join one by email, even a matching one.
+  const before = db.row("SELECT COUNT(*) AS n FROM users").n;
+  assert.equal((await signIn("facebook", { id: "1001", email: "newface@example.com" })).location, "/#oauth=unverified&p=facebook");
+  assert.equal((await signIn("facebook", { id: "1002", email: "alice@example.com" })).location, "/#oauth=unverified&p=facebook");
+  assert.equal(db.row("SELECT COUNT(*) AS n FROM users").n, before);
+  // Added while logged in, it then signs in to that account.
+  const alice = await signIn("google", { sub: "g-alice", email: "alice@example.com" });
+  assert.equal((await signIn("facebook", { id: "1002", email: "alice@example.com" }, { session: alice.session, purpose: "link" })).location,
+    "/#oauth=added&p=facebook");
+  const back = await signIn("facebook", { id: "1002" });
+  assert.equal(back.location, "/#oauth=ok&p=facebook");
+  assert.equal((await api("/v1/account/me", back.session)).account.email, "alice@example.com");
+  // A Facebook ID that is not a number is refused.
+  assert.equal((await signIn("facebook", { id: "../me" })).location, "/#oauth=provider&p=facebook");
+  await api("/v1/account/methods/facebook", alice.session, { method: "DELETE" });
 });
 
 test("an account waiting for confirmation is taken over; its unconfirmed password goes", async () => {

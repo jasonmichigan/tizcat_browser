@@ -53,7 +53,8 @@
   //   RESEND_API_KEY or BREVO_API_KEY  when that provider sends the emails
   //   TURNSTILE_SECRET  only once Turnstile is switched on in config.json
   //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MICROSOFT_CLIENT_ID,
-  //   MICROSOFT_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+  //   MICROSOFT_CLIENT_SECRET, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
+  //   LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET, FACEBOOK_APP_ID, FACEBOOK_APP_SECRET
   //                     the sign-in apps (deploy.ps1 oauth-secrets); a provider's
   //                     button shows once both of its values are set
   "observability": { "enabled": true }

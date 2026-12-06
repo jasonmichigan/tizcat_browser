@@ -98,16 +98,15 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 | 9. Turnstile | Done 2026-11-28: widget made, keys handed over, the check on and tested |
 | 10. Cloudflare Access for the admin page | Done 2026-12-05: team, One-time PIN, the TizCat admin lock and its policy made; both values handed over. The admin page was built for you the same day |
 | 11. Google, Microsoft, GitHub sign-in | Done 2026-12-05: all three apps made and their keys handed over, each tested against the company itself (ID, secret and return address); the buttons are live on account.tizcat.com the same day. Microsoft first needed the free Azure sign-up, which made TizCat's own directory. The Microsoft secret expires on 2028-12-04 |
-| 12. LinkedIn, Facebook | Later, as planned |
+| 12. LinkedIn, Facebook | Done 2026-12-05: both apps made and their keys handed over; the buttons are live the same day. Facebook's secret checked with Facebook itself (the app is "TizCat", category Utilities). LinkedIn's app ID is right, but LinkedIn does not have the return address yet (Auth tab, Authorized redirect URLs). The data-deletion page Facebook asks for is live (https://www.tizcat.com/data-deletion). Facebook signs in only the app's own people until the app is Live |
 
 ## Next, in order
 
 1. Try each sign-in button once on account.tizcat.com (the last step of Part 11).
-2. Part 12 (LinkedIn, Facebook): the data-deletion page Facebook asks for is live since 2026-12-05
-   (https://www.tizcat.com/data-deletion, linked from the privacy page and the footer). Facebook may still ask
-   for business verification (stop and report it); LinkedIn needs a TizCat LinkedIn Page. Part 13 waits for
-   your go-ahead.
-3. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
+2. LinkedIn: in the TizCat app's Auth tab, add the return address
+   https://account.tizcat.com/oauth/linkedin/callback (LinkedIn refuses it today), then try the button.
+3. Part 13 waits for your go-ahead.
+4. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
    turned off, Zoho's three MX records and the SPF record
    `v=spf1 include:zohomail.com ~all` go in at tizcat.com; Resend keeps
    working, since its own SPF sits on `send.tizcat.com`.

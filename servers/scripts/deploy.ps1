@@ -6,8 +6,9 @@
 # live settings, no deploy); secrets (makes and sets the account part's
 # secrets: the password pepper and the tests' secret, once); admin-secrets
 # (sets the admin page's Access audience tag, ACCESS_AUD, from secrets.json);
-# oauth-secrets (sets the Google, Microsoft and GitHub sign-in apps' IDs and
-# secrets on the account part, from secrets.json); mail-key (asks for the outside email provider's API key and sets it, see
+# oauth-secrets (sets the Google, Microsoft, GitHub, LinkedIn and Facebook
+# sign-in apps' IDs and secrets on the account part, from secrets.json);
+# mail-key (asks for the outside email provider's API key and sets it, see
 # SERVICES.md); health (asks every part how it is); all (everything, in the
 # order the service bindings need: rewards, wallet, sync, account, admin,
 # ads, api, web, config).
@@ -104,26 +105,34 @@ function Set-AdminSecrets {
   Put-Secret "ACCESS_AUD" $aud "admin"
 }
 
-# The sign-in apps' IDs and secrets (Google, Microsoft, GitHub; handed over
-# in new-keys.txt, kept in secrets.json as GOOGLE_CLIENT_ID,
-# GOOGLE_CLIENT_SECRET and so on). Each provider's button appears on
+# The sign-in apps' IDs and secrets (Google, Microsoft, GitHub, LinkedIn,
+# Facebook; handed over in new-keys.txt, kept in secrets.json as
+# GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and so on; Facebook's are
+# FACEBOOK_APP_ID and FACEBOOK_APP_SECRET). Each provider's button appears on
 # account.tizcat.com once both of its values are set.
 function Set-OAuthSecrets {
   if (-not (Test-Path $secretFile)) { throw "no $secretFile" }
   $secrets = Get-Content $secretFile -Raw | ConvertFrom-Json
+  $pairs = @(
+    @("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+    @("MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"),
+    @("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"),
+    @("LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"),
+    @("FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET")
+  )
   $set = 0
-  foreach ($p in @("GOOGLE", "MICROSOFT", "GITHUB")) {
-    $id = [string]$secrets."$($p)_CLIENT_ID"
-    $secret = [string]$secrets."$($p)_CLIENT_SECRET"
+  foreach ($pair in $pairs) {
+    $id = [string]$secrets.($pair[0])
+    $secret = [string]$secrets.($pair[1])
     if ($id -and $secret) {
-      Put-Secret "$($p)_CLIENT_ID" $id
-      Put-Secret "$($p)_CLIENT_SECRET" $secret
+      Put-Secret $pair[0] $id
+      Put-Secret $pair[1] $secret
       $set++
     } else {
-      "skipped $p (not in secrets.json)"
+      "skipped $($pair[0]) (not in secrets.json)"
     }
   }
-  "set $set of 3 sign-in providers"
+  "set $set of $($pairs.Count) sign-in providers"
 }
 
 # The outside email provider's key (Resend or Brevo), typed in hidden: it is

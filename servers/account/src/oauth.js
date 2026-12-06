@@ -1,12 +1,14 @@
-// Sign in with Google, Microsoft and GitHub: OAuth 2.0 with PKCE, and OpenID
+// Sign in with Google, Microsoft, GitHub, LinkedIn and Facebook: OAuth 2.0
+// (with PKCE for the first three; LinkedIn and Facebook do not take it for web
+// apps, and the client secret and the state cookie protect those), and OpenID
 // Connect for Google and Microsoft.
 //
 //   GET /oauth/<provider>/start      sends the browser to the provider
 //   GET /oauth/<provider>/callback   the provider sends it back here
 //
 // The return addresses are the ones registered with each provider
-// (visuals\emails_1.docx, Part 11): https://account.tizcat.com/oauth/
-// <google|microsoft|github>/callback, exactly.
+// (visuals\emails_1.docx, Parts 11 and 12): https://account.tizcat.com/oauth/
+// <google|microsoft|github|linkedin|facebook>/callback, exactly.
 //
 // A sign-in in progress lives in a short cookie on this browser
 // (__Host-tz_oauth, 10 minutes, signed with a key from PASSWORD_PEPPER): the
@@ -21,10 +23,12 @@
 //
 // Whether the provider vouches for the email address decides what a first
 // sign-in may do (index.js, signInWith): Google says so in email_verified;
-// GitHub in the verified primary address; Microsoft for personal accounts
-// (Outlook, Hotmail), and for work and school accounts only when it adds
-// xms_edov (the address's domain is verified by its organization), as
-// Microsoft advises against the "nOAuth" takeover.
+// GitHub in the verified primary address; LinkedIn in email_verified;
+// Microsoft for personal accounts (Outlook, Hotmail), and for work and school
+// accounts only when it adds xms_edov (the address's domain is verified by
+// its organization), as Microsoft advises against the "nOAuth" takeover.
+// Facebook never says, so it cannot open or join an account by email: it is
+// added from the account page, and then signs in to that account.
 import { fromBase64Url, hmacSha256, randomToken, sameBytes, toBase64Url } from "../../shared/crypto.js";
 import { normalizeEmail, validEmail } from "../../shared/password.js";
 
@@ -45,6 +49,7 @@ export const PROVIDERS = {
     token: "https://oauth2.googleapis.com/token",
     scope: "openid email profile",
     oidc: true,
+    pkce: true,
     extra: { prompt: "select_account" },
     idName: "GOOGLE_CLIENT_ID",
     secretName: "GOOGLE_CLIENT_SECRET",
@@ -55,6 +60,7 @@ export const PROVIDERS = {
     token: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
     scope: "openid email profile",
     oidc: true,
+    pkce: true,
     extra: { prompt: "select_account", response_mode: "query" },
     idName: "MICROSOFT_CLIENT_ID",
     secretName: "MICROSOFT_CLIENT_SECRET",
@@ -65,9 +71,34 @@ export const PROVIDERS = {
     token: "https://github.com/login/oauth/access_token",
     scope: "read:user user:email",
     oidc: false,
+    pkce: true,
     extra: {},
     idName: "GITHUB_CLIENT_ID",
     secretName: "GITHUB_CLIENT_SECRET",
+  },
+  linkedin: {
+    name: "LinkedIn",
+    authorize: "https://www.linkedin.com/oauth/v2/authorization",
+    token: "https://www.linkedin.com/oauth/v2/accessToken",
+    scope: "openid profile email",
+    oidc: false,
+    pkce: false,
+    extra: {},
+    idName: "LINKEDIN_CLIENT_ID",
+    secretName: "LINKEDIN_CLIENT_SECRET",
+  },
+  facebook: {
+    name: "Facebook",
+    // Without a version in the address, Facebook uses the app's own Graph API
+    // version (App settings, Advanced), so no address here goes out of date.
+    authorize: "https://www.facebook.com/dialog/oauth",
+    token: "https://graph.facebook.com/oauth/access_token",
+    scope: "email,public_profile",
+    oidc: false,
+    pkce: false,
+    extra: {},
+    idName: "FACEBOOK_APP_ID",
+    secretName: "FACEBOOK_APP_SECRET",
   },
 };
 
@@ -136,8 +167,7 @@ export async function beginSignIn(env, pepper, provider, { purpose, userId = nul
     response_type: "code",
     scope: p.scope,
     state,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
+    ...(p.pkce ? { code_challenge: challenge, code_challenge_method: "S256" } : {}),
     ...(p.oidc ? { nonce } : {}),
     ...p.extra,
   });
@@ -175,9 +205,10 @@ export async function finishSignIn(env, pepper, provider, url, cookieValue) {
   if (!tokens) {
     return { fail: "provider" };
   }
-  const profile = PROVIDERS[provider].oidc
-    ? idTokenProfile(env, provider, tokens.id_token, flow.n)
-    : await githubProfile(tokens.access_token);
+  const profile = PROVIDERS[provider].oidc ? idTokenProfile(env, provider, tokens.id_token, flow.n)
+    : provider === "github" ? await githubProfile(tokens.access_token)
+      : provider === "linkedin" ? await linkedinProfile(tokens.access_token)
+        : await facebookProfile(env, tokens.access_token);
   return profile ? { flow, profile } : { fail: "provider" };
 }
 
@@ -189,7 +220,7 @@ async function exchange(env, provider, code, verifier) {
     code,
     redirect_uri: callbackUrl(provider),
     grant_type: "authorization_code",
-    code_verifier: verifier,
+    ...(p.pkce ? { code_verifier: verifier } : {}),
   });
   try {
     const answer = await fetch(p.token, {
@@ -269,6 +300,61 @@ export function idTokenProfile(env, provider, idToken, nonce) {
     };
   }
   return null;
+}
+
+// LinkedIn's OpenID Connect profile (Sign In with LinkedIn using OpenID
+// Connect), read with the access token.
+async function linkedinProfile(accessToken) {
+  if (typeof accessToken !== "string" || !accessToken) {
+    return null;
+  }
+  try {
+    const answer = await fetch("https://api.linkedin.com/v2/userinfo", {
+      headers: { authorization: `Bearer ${accessToken}`, accept: "application/json", "user-agent": AGENT },
+    });
+    if (!answer.ok) {
+      console.error("oauth linkedin userinfo", answer.status);
+      return null;
+    }
+    const c = await answer.json();
+    if (!c || typeof c.sub !== "string" || !c.sub || c.sub.length > 255) {
+      return null;
+    }
+    const email = cleanEmail(c.email);
+    return { subject: c.sub, email, emailVerified: !!email && yes(c.email_verified), name: cleanName(c.name) };
+  } catch (e) {
+    console.error("oauth linkedin", e && e.message);
+    return null;
+  }
+}
+
+// Facebook's Graph API, with the appsecret_proof Facebook asks servers to
+// send (so a stolen access token is no use without the app secret). Facebook
+// does not say whether the address is confirmed: never vouched for.
+async function facebookProfile(env, accessToken) {
+  if (typeof accessToken !== "string" || !accessToken) {
+    return null;
+  }
+  const proof = [...await hmacSha256(env[PROVIDERS.facebook.secretName], encoder.encode(accessToken))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  const query = new URLSearchParams({ fields: "id,name,email", access_token: accessToken, appsecret_proof: proof });
+  try {
+    const answer = await fetch(`https://graph.facebook.com/me?${query}`, {
+      headers: { accept: "application/json", "user-agent": AGENT },
+    });
+    if (!answer.ok) {
+      console.error("oauth facebook me", answer.status);
+      return null;
+    }
+    const me = await answer.json();
+    if (!me || typeof me.id !== "string" || !/^[0-9]{1,30}$/.test(me.id)) {
+      return null;
+    }
+    return { subject: me.id, email: cleanEmail(me.email), emailVerified: false, name: cleanName(me.name) };
+  } catch (e) {
+    console.error("oauth facebook", e && e.message);
+    return null;
+  }
 }
 
 async function githubProfile(accessToken) {

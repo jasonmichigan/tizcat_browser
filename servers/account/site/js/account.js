@@ -35,7 +35,7 @@ let providers = [];       // the sign-in buttons the server offers
 let methods = [];         // the logged-in account's providers
 let oauthNote = null;     // back from a provider: {outcome, provider, then}
 
-const PROVIDER_NAMES = { google: "Google", microsoft: "Microsoft", github: "GitHub" };
+const PROVIDER_NAMES = { google: "Google", microsoft: "Microsoft", github: "GitHub", linkedin: "LinkedIn", facebook: "Facebook" };
 const providerName = (p) => PROVIDER_NAMES[p] || "That service";
 
 function show(view) {
@@ -321,7 +321,9 @@ function oauthMessage(outcome, provider) {
     case "already": return [`That ${name} account is already one of your ways to sign in.`, true];
     case "taken": return [`That ${name} account is already used by another TizCat account. Log in to that account to use it, or remove ${name} from it first.`, false];
     case "one-each": return [`Your TizCat account already has a ${name} sign-in. To use a different ${name} account, remove the first one from your account page.`, false];
-    case "unverified": return [`${name} did not confirm the email address of that account, so it cannot open or join a TizCat account by itself. Create an account with your email address (or log in), then add ${name} from your account page.`, false];
+    case "unverified": return provider === "facebook"
+      ? ["Facebook does not tell TizCat whether an email address is confirmed, so Facebook cannot open or join a TizCat account by itself. Create an account with your email address (or log in another way), then add Facebook from your account page; after that, this button signs you in.", false]
+      : [`${name} did not confirm the email address of that account, so it cannot open or join a TizCat account by itself. Create an account with your email address (or log in), then add ${name} from your account page.`, false];
     case "cancelled": return [`Signing in with ${name} was cancelled.`, false];
     case "expired": return ["That sign-in took too long or was started in another tab. Please try again.", false];
     case "provider": return [`${name} did not finish the sign-in. Please try again.`, false];

@@ -23,7 +23,7 @@ import { staffFor } from "./access.js";
 import { CSS, chart, dayOf, esc, page, plural, statusOf, tag, when } from "./views.js";
 
 // The sign-in providers (servers\account\src\oauth.js).
-const PROVIDERS = { google: "Google", microsoft: "Microsoft", github: "GitHub" };
+const PROVIDERS = { google: "Google", microsoft: "Microsoft", github: "GitHub", linkedin: "LinkedIn", facebook: "Facebook" };
 
 export const VERSION = "0.1.0";
 export const HOST = "admin.tizcat.com";

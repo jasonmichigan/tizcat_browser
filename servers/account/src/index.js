@@ -30,7 +30,7 @@
 //   GET    /v1/account/sync                 what is synced, by kind (session)
 //   POST   /v1/account/sync/clear           delete the synced copy (session)
 // Every answer is {ok: true, ...} or {ok: false, error: {code, message}}.
-// Sign in with Google, Microsoft or GitHub (oauth.js): GET /oauth/<provider>/
+// Sign in with Google, Microsoft, GitHub, LinkedIn or Facebook (oauth.js): GET /oauth/<provider>/
 // start and /callback, which end on the page with #oauth=<what happened>.
 // Passwords never arrive here: only keys made from them in the page
 // (shared\password.js). Synced data is locked with a key the server never
@@ -88,7 +88,7 @@ export default class AccountService extends WorkerEntrypoint {
         return error(500, "server_error", "Something went wrong. Please try again.");
       }
     }
-    const oauth = url.pathname.match(/^\/oauth\/(google|microsoft|github)\/(start|callback)$/);
+    const oauth = url.pathname.match(/^\/oauth\/(google|microsoft|github|linkedin|facebook)\/(start|callback)$/);
     if (oauth) {
       if (request.method !== "GET") {
         return error(405, "method", "Use GET.");

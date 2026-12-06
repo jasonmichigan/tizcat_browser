@@ -189,25 +189,32 @@ milliseconds, so one deleted and made again never repeats a version.
   Change password (current one needed), log out, sign out a TizCat, delete
   the account (password needed). Answers to "forgot" and "resend" are the
   same whether or not the address has an account.
-- **Sign in with Google, Microsoft or GitHub** (2026-12-05;
+- **Sign in with Google, Microsoft, GitHub, LinkedIn or Facebook** (2026-12-05;
   `account\src\oauth.js`): buttons on the log-in and sign-up forms, and
   "Add Google" and so on under "Ways to sign in" on the account page.
-  `/oauth/<provider>/start` sends the browser to the provider with PKCE (and
-  an OpenID nonce for Google and Microsoft); the provider sends it back to
-  `/oauth/<provider>/callback`, the return addresses registered in Part 11
-  (exactly `https://account.tizcat.com/oauth/<google|microsoft|github>/callback`).
+  `/oauth/<provider>/start` sends the browser to the provider, with PKCE for
+  Google, Microsoft and GitHub (LinkedIn and Facebook do not take it for web
+  apps) and an OpenID nonce for Google and Microsoft; the provider sends it
+  back to `/oauth/<provider>/callback`, the return addresses registered in
+  Parts 11 and 12 (exactly
+  `https://account.tizcat.com/oauth/<google|microsoft|github|linkedin|facebook>/callback`).
   The sign-in in progress lives only in a 10-minute cookie on that browser
   (`__Host-tz_oauth`, signed with a key from the pepper), so an answer is
   used only by the browser that asked. The code is exchanged with the client
   secret; Google's and Microsoft's ID tokens are checked (audience, issuer,
-  expiry, nonce); GitHub's verified primary address comes from its API. The
+  expiry, nonce); GitHub's verified primary address, LinkedIn's profile
+  (`/v2/userinfo`) and Facebook's (Graph API `/me`, with `appsecret_proof`)
+  come from their APIs. Facebook's addresses are unversioned, so the app's
+  own Graph API version (Meta app settings) applies and nothing here expires. The
   page learns the outcome from `#oauth=<code>` and shows fixed words for it.
   **Rules** (ACCOUNTS_PLAN.md section 5): a provider account used before
   signs in to its TizCat account; a new one joins the account with the same
   email, or makes a new account, only when the provider vouches for the
-  address (Google's `email_verified`, GitHub's verified primary address,
+  address (Google's and LinkedIn's `email_verified`, GitHub's verified primary address,
   Microsoft personal accounts, and Microsoft work or school accounts only
-  with `xms_edov`, against the "nOAuth" takeover). It may also take over an
+  with `xms_edov`, against the "nOAuth" takeover; Facebook never says, so
+  Facebook is only added from the account page, then signs in to that
+  account). It may also take over an
   account still waiting for confirmation (that sign-up's password goes). An
   unvouched address cannot open or join anything; logged in, the person can
   still add that provider from the account page. One account per provider
@@ -220,8 +227,9 @@ milliseconds, so one deleted and made again never repeats a version.
   `sync_salt`/`sync_verifier`); a forgotten one is replaced, which clears the
   synced copy and signs out the TizCat browsers. Deleting such an account
   needs the email typed and a sign-in in the last 10 minutes.
-  **Keys:** the six values (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-  `MICROSOFT_...`, `GITHUB_...`) are Worker secrets set by
+  **Keys:** the ten values (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `MICROSOFT_...`, `GITHUB_...`, `LINKEDIN_...`, `FACEBOOK_APP_ID`,
+  `FACEBOOK_APP_SECRET`) are Worker secrets set by
   `deploy.ps1 oauth-secrets` from `secrets.json` (copied from
   `new-keys.txt`, where they also stay). A provider's button shows only when
   both its values are set and `features.socialSignIn` is on in
@@ -398,7 +406,7 @@ open tabs.
   checks the client secret, return address and PKCE verifier (new accounts,
   joining by email only when vouched for, refused forged or changed
   returns, adding and removing ways in, the sync passphrase, deleting an
-  account with no password; 10 tests on 2026-12-05).
+  account with no password, LinkedIn and Facebook; 11 tests on 2026-12-05).
 - `node --test servers\tests\servers.test.mjs`: password keys, the vault
   (locking, sealing), contracts, emails, rewards rules, site structure, and
   that the page's and the module's copies of the key code match (no network).

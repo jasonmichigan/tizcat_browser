@@ -38,7 +38,7 @@
     { "path": "/privacy", "file": "privacy.html", "title": "Privacy", "label": "Privacy",
       "description": "What TizCat and its servers keep about you, where it lives and who can see it." },
     { "path": "/data-deletion", "file": "data-deletion.html", "title": "Delete your TizCat data", "label": "Delete your data",
-      "description": "How to delete your TizCat account and everything TizCat's servers keep about you, including what came from Google, Microsoft, GitHub or Facebook sign-in." },
+      "description": "How to delete your TizCat account and everything TizCat's servers keep about you, including what came from Google, Microsoft, GitHub, LinkedIn or Facebook sign-in." },
     { "path": "/terms", "file": "terms.html", "title": "Terms", "label": "Terms",
       "description": "The terms for using TizCat and its services." }
   ]
