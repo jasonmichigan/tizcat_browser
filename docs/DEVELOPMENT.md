@@ -9,7 +9,7 @@ longer stops anyone from using TizCat.
 
 | Kind of change | Lives in | How it reaches TizCat | Time |
 |---|---|---|---|
-| Website, accounts, ads, Rewards, live settings, feature switches | `servers\`, `servers\config\config.json` | `deploy.ps1 <part>` (see `SERVICES.md`) | seconds |
+| Website, accounts, ads, Rewards, live settings, feature switches | The tizcat.com project (`C:\University\Business\my_ai\tizcat.com`, since 2026-12-05) | `deploy.ps1 <part>` there (see its `HANDOVER.md`) | seconds |
 | New Tab page, Rewards panel, notification ads, JibWallet's panel | `modules\<name>\` | restart TizCat (`run.ps1` copies modules in) | a restart |
 | Yuzal | `yuzal\` | restart TizCat | a restart |
 | TizCat's own change to one area of Chromium (the importer, the Profile page, the module loader) | `patches\`, edited in `C:\tizcat\src` | `build.ps1` recompiles only what changed, then the tests, then `install.ps1` | about 2 to 15 minutes |

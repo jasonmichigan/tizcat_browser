@@ -152,10 +152,15 @@ About text in `patches\0004`, then apply and build.
   `wallet\` is JibWallet's placeholder: its toolbar button and a panel laid
   out like Brave Wallet's, which takes no password yet.
   `run.ps1` copies them in on every start.
-- `servers\`: TizCat's servers on Cloudflare (www.tizcat.com,
-  account.tizcat.com, api.tizcat.com). **`docs\SERVICES.md` is the map**:
-  every part, how to update each one in seconds, the security design and the
-  free plan's limits.
+- **TizCat's servers and website** (www, account, admin and api.tizcat.com on
+  Cloudflare) are their own project since 2026-12-05:
+  `C:\University\Business\my_ai\tizcat.com` (its `HANDOVER.md` and
+  `docs\SERVICES.md` are the map). The `servers\` folder here is the copy as
+  it was on that day, kept until the new project is confirmed; do not change
+  it here. Where the two meet: the API contracts, the account page's
+  messages to TizCat Services, and the sync encryption code
+  (`modules\services\lib\vault.js` and `crypto.js` must stay identical to
+  that project's `servers\shared` copies).
 - `yuzal\`: Yuzal, TizCat's assistant, as a Chromium extension.
 - `tests\`: `services-live.js` checks TizCat Services with the live servers
   (in Edge or TizCat); `sync-live.js` checks accounts and sync with two

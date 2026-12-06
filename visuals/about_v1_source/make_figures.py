@@ -22,12 +22,15 @@ OUT = os.path.join(os.path.dirname(HERE), "about_v1_figures")
 # does not say what TizCat is built from, and it describes JibCoin and
 # JibWallet without saying whether they exist yet or when (no "coming",
 # "later", "proposed", no future roadmap). Written as WebP, 1200 px wide,
-# straight into servers\web\site\img\figures; the document's PNGs are left
-# alone. After running it, raise the ?v= of those images in the pages.
+# straight into the website project's servers\web\site\img\figures (the
+# tizcat.com folder since 2026-12-05; TIZCAT_WEB_DIR if it moves); the
+# document's PNGs are left alone. After running it, raise the ?v= of those
+# images in the pages and deploy the website from that project.
 #   python visuals\about_v1_source\make_figures.py --web
 WEB = "--web" in sys.argv
 if WEB:
-    OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "servers", "web", "site", "img", "figures")
+    WEB_DIR = os.environ.get("TIZCAT_WEB_DIR", r"C:\University\Business\my_ai\tizcat.com")
+    OUT = os.path.join(WEB_DIR, "servers", "web", "site", "img", "figures")
 os.makedirs(OUT, exist_ok=True)
 
 # Reference palette (dataviz references/palette.md), light mode.
