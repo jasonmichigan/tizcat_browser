@@ -103,7 +103,9 @@ tizcat.com was added in Zoho's Admin Console without its records yet.
 ## Next, in order
 
 1. Try each sign-in button once on account.tizcat.com (the last step of Part 11).
-2. Part 12 (LinkedIn, Facebook) waits for a TizCat LinkedIn page and the data-deletion page; Part 13 waits for
+2. Part 12 (LinkedIn, Facebook): the data-deletion page Facebook asks for is live since 2026-12-05
+   (https://www.tizcat.com/data-deletion, linked from the privacy page and the footer). Facebook may still ask
+   for business verification (stop and report it); LinkedIn needs a TizCat LinkedIn Page. Part 13 waits for
    your go-ahead.
 3. Later, when TizCat grows: Zoho (Parts 3 to 6). Email Routing is then
    turned off, Zoho's three MX records and the SPF record
