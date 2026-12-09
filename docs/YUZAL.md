@@ -18,6 +18,33 @@ side panel. Her brain is unchanged: Jeep's Python backend
 Started 2026-10-30. Tested first in Edge 156 while Jib was still compiling,
 then in Jib itself, built in: every check of `tests\yuzal-live.js` passes.
 
+## Local AI only (since 2026-12-09)
+
+For now Yuzal answers only with an AI model on the person's own PC, by the
+user's decision. TizCat is installed with no AI in it; the first time Yuzal
+opens, her panel shows the local AI setup instead of the chat: she asks
+whether she may check the PC (or takes its details from a short form),
+suggests the model and settings that suit it, links to
+www.tizcat.com/local-ai about the models, installs the chosen one from
+TizCat's own GitHub releases (github.com/jasonmichigan/tizcat-models, every
+file checked against its SHA-256) and starts it. The models offered are
+Qwen3.5 (0.8B, 2B, 4B, 9B), Gemma 4 (E4B, 12B, 26B) and gpt-oss 20B; the
+catalog there decides which versions.
+
+- **Model** in her header lists the installed models, and "Add, change or
+  remove models" reopens the setup. Ai settings has each model's settings
+  (context size, graphics card on or off).
+- The work is done by TizCat's **Local AI helper** (`tizcat\localai`, a small
+  Windows program Chromium starts for Yuzal through native messaging) and by
+  `lib\localai.js`, which talks to the engine (llama.cpp) directly. The
+  Python backend is not needed for this. When it runs, voice, attached files,
+  chat history and the PDF snapshot work as before; when it does not, their
+  buttons are hidden.
+- The cloud and Ollama routes are still in the code, switched off by
+  `LOCAL_ONLY` at the top of `panel.js` and `settings.js`.
+- Details, the catalog and how a new model version is added:
+  `tizcat\localai\README.md`; what was measured: `localai\MODELS_TESTED.md`.
+
 ## Using it
 
 - `scripts\run.ps1` starts the backend (if it is not running already) and
@@ -49,6 +76,9 @@ then in Jib itself, built in: every check of `tests\yuzal-live.js` passes.
 | `lib/tabs.js` | Yuzal's tab, kept apart from the tab on screen | `main/tabs.js` (the agent part) |
 | `lib/backend.js` | The backend's HTTP calls | `main/backend.js` |
 | `lib/localcmd.js` | Instant commands that need no model ("go to bbc", "scroll down") | `main/localcmd.js`, unchanged |
+| `lib/localai.js`, `lib/localai_page.js` | The model on this PC: the helper's requests, the engine's start, one turn with the short prompt for small models | `files\webd_local.py` |
+| `lib/localai_pick.js` | Which model and settings suit a PC (pure functions, unit-tested) | |
+| `setup.js` | The local AI setup in the panel: PC check or form, suggestion, install, ready | |
 
 Wherever possible the code is Jeep's, line for line. What changed is how it
 reaches the page: Jeep called `webContents.executeJavaScript` and

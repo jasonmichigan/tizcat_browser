@@ -8,6 +8,14 @@ import * as actuator from "./lib/actuator.js";
 import * as tabs from "./lib/tabs.js";
 import * as cdp from "./lib/cdp.js";
 import * as backend from "./lib/backend.js";
+import * as localai from "./lib/localai.js";
+import * as setup from "./setup.js";
+import * as localcmd from "./lib/localcmd.js";
+
+// For now Yuzal answers only with a model on this PC (TizCat's own engine
+// and the models in its catalog). The cloud and Ollama routes are still in
+// the code, switched off here: set this to false to bring them back.
+const LOCAL_ONLY = true;
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -27,6 +35,12 @@ const els = {
 
 let busy = false;
 let backendUrl = backend.BACKEND_URL;
+// Jeep's Python helper (voice, files, chat history, PDF snapshots). Optional
+// since Yuzal's local AI runs without it; its buttons show only when it runs.
+let helperUp = false;
+// What attached files said, for the model on this PC (the Python helper reads
+// them; the other engines got them from its memory).
+let attachedFiles = [];
 
 // ---- CSV task runner: drive Yuzal through a list of tasks ----
 let pendingTasks = null;   // {name, ext, text} of the most recently uploaded task list (csv/txt/md/docx)
@@ -177,14 +191,24 @@ async function init() {
   // it is already on one.
   await attachAgent({ ifUnset: true });
   populateMicDevices();
+  setup.init($("#setup"), {
+    onReady: (id) => { els.panel.classList.remove("setup-open"); loadLocalModels(id); },
+    onClose: () => els.panel.classList.remove("setup-open"),
+  });
+  showExtras(false);
   loadSettings().catch(() => {}); // best-effort; re-runs once the backend is up
   pollBackendReady();            // flips the Ai mark gray -> lit when Yuzal is ready
+  if (LOCAL_ONLY) loadLocalModels();
   takePendingAsk();
 }
 
 // Settings saved in the Ai settings tab reach this panel straight away.
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg && msg.type === "yuzal-settings") loadSettings().catch(() => {});
+  if (msg && msg.type === "yuzal-settings") {
+    loadSettings().catch(() => {});
+    if (LOCAL_ONLY) { localai.forgetServer(); loadLocalModels(); }
+  }
+  if (msg && msg.type === "yuzal-open-setup") openSetup();
 });
 
 // Everything the settings window can change, kept in one place so the panel,
@@ -196,11 +220,17 @@ let _voiceAutoStarted = false;   // 'Voice on at startup' fires once, not on eve
 // Load persisted settings (settings.json, created with defaults if missing).
 async function loadSettings() {
   try {
-    const r = await fetch(backendUrl + "/api/settings");
-    const d = await r.json();
-    const s = (d && d.settings) || {};
+    let s;
+    try {
+      const r = await fetch(backendUrl + "/api/settings");
+      const d = await r.json();
+      s = (d && d.settings) || {};
+    } catch {
+      // No Python helper: the settings this panel keeps itself.
+      s = (await chrome.storage.local.get("yuzalSettings")).yuzalSettings || {};
+    }
     settings = s;
-    loadEngines().catch(() => {});   // real models, not the four static ones
+    if (!LOCAL_ONLY) loadEngines().catch(() => {});   // real models, not the four static ones
     if (s.mic_device_id != null) selectedMicId = s.mic_device_id;
     if (s.tts_voice) selectedVoice = s.tts_voice;
     if (s.language) setLangBadge(s.language);
@@ -214,10 +244,10 @@ function applySettings(s) {
   applyLook(s);   // theme, density, font size, browser color
   if (s.max_steps) maxSteps = Math.max(1, Math.min(30, Number(s.max_steps) || 6));
   if (els.readonly && s.read_only != null) els.readonly.checked = !!s.read_only;
-  if (s.default_engine && [...els.engine.options].some((o) => o.value === s.default_engine)) {
+  if (!LOCAL_ONLY && s.default_engine && [...els.engine.options].some((o) => o.value === s.default_engine)) {
     els.engine.value = s.default_engine;
   }
-  syncEffort(s.effort || "");
+  syncEffort(LOCAL_ONLY ? localEffort : s.effort || "");
   jeep.applySettings(s);
 
   // "Turn Voice on when Yuzal starts". Done by clicking the real button so
@@ -314,6 +344,7 @@ async function uploadFile(file) {
     const res = await r.json();
     if (res.ok) {
       addUploadBubble(res.name || file.name);
+      if (res.content) attachedFiles.push({ name: res.name || file.name, content: res.content });
       // A CSV / TXT / MD / DOCX can be a TASK LIST run through the agent.
       if (isTaskFile && res.content) {
         pendingTasks = { name: res.name || file.name, ext: extMatch.toLowerCase(), text: res.content };
@@ -379,6 +410,16 @@ function setYuzalReady(ready, info) {
 
 async function pollBackendReady() {
   const info = await backend.health();
+  if (LOCAL_ONLY) {
+    const up = !!(info && info.ok);
+    if (up !== helperUp) {
+      helperUp = up;
+      showExtras(up);
+      if (up && !_settingsReloaded) { _settingsReloaded = true; loadSettings().catch(() => {}); }
+    }
+    setTimeout(pollBackendReady, up ? 15000 : 5000);
+    return;
+  }
   if (info && info.ok) {
     if (!yuzalReady) setYuzalReady(true, info);
     _offlineSince = 0;
@@ -397,6 +438,91 @@ async function pollBackendReady() {
     }
     setTimeout(pollBackendReady, 1000);    // poll quickly until ready
   }
+}
+
+// The buttons that need Jeep's Python helper.
+function showExtras(on) {
+  for (const id of ["#btn-voice", "#btn-attach", "#btn-snap", "#btn-threads"]) {
+    const b = $(id);
+    if (b) b.classList.toggle("hidden", !on);
+  }
+}
+
+// ---------- the model on this PC ----------
+let localModels = [];          // installed.json of each installed model
+let _lastEngineValue = "";
+
+function setLocalLight(kind, title) {
+  yuzalReady = kind === "ok";
+  const mark = $("#panelhead .logo");
+  if (mark) mark.classList.toggle("ready", kind === "ok");
+  if (els.backendLight) {
+    els.backendLight.className = "light " + (kind === "ok" ? "ok" : kind === "err" ? "err" : "loading");
+    els.backendLight.title = title || "";
+  }
+}
+
+function openSetup(reason) {
+  els.panel.classList.add("setup-open");
+  setup.open(reason);
+}
+
+// Fill the Model list with the models installed on this PC.
+async function loadLocalModels(selectId) {
+  const hi = await localai.helper("hello");
+  const p = await localai.prefs();
+  localModels = (hi.ok && hi.installed) || [];
+  els.engine.innerHTML = "";
+  if (localModels.length) {
+    const g = document.createElement("optgroup");
+    g.label = "On this PC";
+    for (const m of localModels) {
+      const o = document.createElement("option");
+      o.value = `tizcat-local|fast|${m.id}`;
+      o.textContent = m.name || m.id;
+      const e = m.entry || {};
+      o.title = [m.name, e.summary, e.vision ? "can see the page" : "text only", "costs nothing: runs on this PC"].filter(Boolean).join("\n");
+      g.appendChild(o);
+    }
+    els.engine.appendChild(g);
+  }
+  const add = document.createElement("option");
+  add.value = "__setup__";
+  add.textContent = localModels.length ? "Add, change or remove models…" : "Set up local AI…";
+  els.engine.appendChild(add);
+
+  const want = selectId || p.model;
+  const have = localModels.find((m) => m.id === want) || localModels[0];
+  if (have) {
+    els.engine.value = `tizcat-local|fast|${have.id}`;
+    _lastEngineValue = els.engine.value;
+    if (have.id !== p.model) await localai.savePrefs({ model: have.id });
+    localEffort = p.effort || "";
+    syncEffort(localEffort);
+    warmLocalModel(have.id, have.name || have.id);
+  } else {
+    els.engine.value = "__setup__";
+    _lastEngineValue = "";
+    setLocalLight("loading", hi.ok ? "No local model yet" : "TizCat's Local AI helper is not installed");
+    if (!setup.isOpen()) openSetup(hi.ok ? "" : hi.missing
+      ? "TizCat's Local AI helper is not installed on this PC, so models cannot be installed yet. You can still see which model would suit it."
+      : "");
+  }
+}
+
+// Load the chosen model now, so the first question does not wait for it.
+async function warmLocalModel(id, name) {
+  setLocalLight("loading", `Loading ${name}…`);
+  const res = await localai.ensureServer(id);
+  if (els.engine.value !== `tizcat-local|fast|${id}`) return;   // picked another meanwhile
+  if (res.ok) setLocalLight("ok", `${name} is ready on this PC (${res.engine === "vulkan" ? "graphics card" : "processor"})`);
+  else setLocalLight("err", `${name} could not start: ${res.error || "unknown error"}`);
+}
+
+function currentModelEntry() {
+  const { model } = currentEngineMode();
+  const m = localModels.find((x) => x.id === model);
+  return (m && m.entry) || null;
 }
 
 // ---------- chat / agent ----------
@@ -634,6 +760,10 @@ const EFFORT_CHOICES = {
     ["", "fast, no thinking"],
     ["high", "thorough, with thinking"],
   ],
+  "tizcat-local": [
+    ["", "fast, no thinking"],
+    ["high", "thorough, with thinking"],
+  ],
 };
 
 function syncEffort(desired) {
@@ -661,10 +791,18 @@ function syncEffort(desired) {
     : !keep
       ? "Each model's own default"
       : `Claude runs at ${keep} effort`;
-  if (keep !== before && desired === undefined) saveSettings({ effort: keep });
+  if (keep !== before && desired === undefined) saveEffort(keep);
 }
 
-if (els.effort) els.effort.onchange = () => { saveSettings({ effort: els.effort.value }); syncEffort(els.effort.value); };
+// A model on this PC keeps its own effort, apart from the cloud models': the
+// saved cloud setting (often "max") would switch a small model's thinking on,
+// and one of them thought for over two minutes in a test.
+let localEffort = "";
+function saveEffort(value) {
+  if (LOCAL_ONLY) { localEffort = value; localai.savePrefs({ effort: value }); }
+  else saveSettings({ effort: value });
+}
+if (els.effort) els.effort.onchange = () => { saveEffort(els.effort.value); syncEffort(els.effort.value); };
 if (els.readonly) {
   els.readonly.onchange = () => {
     saveSettings({ read_only: els.readonly.checked });
@@ -684,6 +822,21 @@ syncEffort("");
 // When the user switches the AI engine, record it in the logs and the chat
 // history (the backend does the recording) and show a small note inline.
 els.engine.onchange = async () => {
+  if (els.engine.value === "__setup__") {
+    if (_lastEngineValue) els.engine.value = _lastEngineValue;
+    openSetup();
+    return;
+  }
+  if (LOCAL_ONLY) {
+    const { model } = currentEngineMode();
+    _lastEngineValue = els.engine.value;
+    const m = localModels.find((x) => x.id === model);
+    await localai.savePrefs({ model });
+    syncEffort();
+    addNoteBubble(`Model: ${(m && m.name) || model}, on this PC.`);
+    warmLocalModel(model, (m && m.name) || model);
+    return;
+  }
   const { engine, mode, model } = currentEngineMode();
   syncEffort();
   warmLocal(els.engine.value);
@@ -739,10 +892,26 @@ async function send(opts = {}) {
   setStatus("…");
   startElapsed();
 
-  const { engine, mode, model } = currentEngineMode();
+  let { engine, mode, model } = currentEngineMode();
+  if (LOCAL_ONLY && engine !== "tizcat-local") {
+    // No model yet. Simple page commands ("go to bbc", "scroll down") never
+    // needed one, so they still run; anything else waits for a model.
+    if (!localcmd.parse(text)) {
+      stopElapsed();
+      busy = false;
+      addNoteBubble("Yuzal needs a model on this PC to answer that. Simple commands such as "
+        + "\"go to example.com\" or \"scroll down\" work without one.");
+      openSetup();
+      return;
+    }
+    engine = "tizcat-local";
+    model = "";
+  }
   try {
     await jeep.send(text, {
       engine, mode, model,
+      model_entry: engine === "tizcat-local" ? currentModelEntry() : null,
+      attachments: attachedFiles,
       effort: els.effort ? els.effort.value : "",
       read_only: !!(els.readonly && els.readonly.checked),
       no_submit: settings.no_submit !== false,
@@ -860,6 +1029,7 @@ async function runOneTask(instruction) {
   try {
     await jeep.send(instruction, {
       engine, mode, model,
+      model_entry: engine === "tizcat-local" ? currentModelEntry() : null,
       effort: els.effort ? els.effort.value : "",
       read_only: !!(els.readonly && els.readonly.checked),
       no_submit: settings.no_submit !== false,
@@ -1653,6 +1823,11 @@ if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
 
 async function saveSettings(patch) {
   try {
+    const cur = (await chrome.storage.local.get("yuzalSettings")).yuzalSettings || {};
+    await chrome.storage.local.set({ yuzalSettings: { ...cur, ...(patch || {}) } });
+    Object.assign(settings, patch || {});
+  } catch { /* ignore */ }
+  try {
     await fetch(backendUrl + "/api/settings", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch || {}),
@@ -1667,6 +1842,8 @@ async function saveSettings(patch) {
 function langOf(text) { return /[؀-ۿ]/.test(text || "") ? "fa" : undefined; }
 
 async function newChat() {
+  agent.clearHistory();
+  attachedFiles = [];
   try { await fetch(backendUrl + "/api/threads/new", { method: "POST" }); } catch { /* ignore */ }
   els.chat.innerHTML = "";
   addBubble("assistant", "New chat started. What would you like to do?");

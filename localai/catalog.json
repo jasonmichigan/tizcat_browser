@@ -1,0 +1,791 @@
+{
+  "schema": 1,
+  "updated": "2026-12-09",
+  "about": "The engine build and model versions TizCat offers for Yuzal's local AI. TizCat downloads only what is listed here, and checks every file against its SHA-256.",
+  "explainer": "https://www.tizcat.com/local-ai",
+  "engines": [
+    {
+      "name": "llama-b13099-bin-win-vulkan-x64.zip",
+      "size": 38725542,
+      "sha256": "6ab002fc02f819778973edd994d6be5817b61b429f2ed20f2ba07cac4b6f673f",
+      "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/engine-b13099/llama-b13099-bin-win-vulkan-x64.zip",
+      "id": "llama-vulkan",
+      "kind": "vulkan",
+      "build": "b13099",
+      "license": "MIT",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/download/b13099/llama-b13099-bin-win-vulkan-x64.zip"
+    },
+    {
+      "name": "llama-b13099-bin-win-cpu-x64.zip",
+      "size": 25644791,
+      "sha256": "e660d64f19c5f6a4f777ce311823524a99ac642bd4c34c181c805ddee9dd7c4e",
+      "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/engine-b13099/llama-b13099-bin-win-cpu-x64.zip",
+      "id": "llama-cpu",
+      "kind": "cpu",
+      "build": "b13099",
+      "license": "MIT",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/download/b13099/llama-b13099-bin-win-cpu-x64.zip"
+    }
+  ],
+  "models": [
+    {
+      "id": "qwen3.5-0.8b",
+      "name": "Qwen3.5 0.8B",
+      "family": "Qwen",
+      "maker": "Alibaba Cloud (Qwen team)",
+      "version": "1",
+      "tag": "qwen3.5-0.8b-v1",
+      "architecture": "qwen35",
+      "params_b": 0.8,
+      "active_b": 0.8,
+      "quality": 2,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 25,
+      "model_gb": 0.83,
+      "mmproj_gb": 0.12,
+      "download_gb": 0.95,
+      "kv_mb_per_1k": 12.0,
+      "ctx_base_mib": 19,
+      "host_only_gb": 0.25,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:47",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": false,
+          "vision": false
+        },
+        "writes_tok_s": 36.0,
+        "layers_on_gpu": "26/26",
+        "fits_on_8gb_card": true,
+        "speed": {}
+      },
+      "summary": "The smallest. Quick, simple answers on almost any PC, but it often gets harder questions wrong.",
+      "good_for": [
+        "very old or small PCs",
+        "short, simple questions"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF",
+      "source_revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "Qwen3.5-0.8B-Q8_0.gguf",
+          "size": 833590240,
+          "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-0.8b-v1/Qwen3.5-0.8B-Q8_0.gguf",
+          "source": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/blob/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q8_0.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "mmproj-Qwen3.5-0.8B-Q8_0.gguf",
+          "size": 115923616,
+          "sha256": "6c956be1be0cedf25f0c0452c0ec3d084608a5207ffca064f28ced88ace4d84d",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-0.8b-v1/mmproj-Qwen3.5-0.8B-Q8_0.gguf",
+          "source": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/blob/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/mmproj-Qwen3.5-0.8B-Q8_0.gguf"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-2b",
+      "name": "Qwen3.5 2B",
+      "family": "Qwen",
+      "maker": "Alibaba Cloud (Qwen team)",
+      "version": "1",
+      "tag": "qwen3.5-2b-v1",
+      "architecture": "qwen35",
+      "params_b": 2,
+      "active_b": 2,
+      "quality": 3.5,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 24,
+      "model_gb": 1.28,
+      "mmproj_gb": 0.67,
+      "download_gb": 1.95,
+      "kv_mb_per_1k": 12.0,
+      "ctx_base_mib": 19,
+      "host_only_gb": 0.39,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:48",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": false,
+          "vision": true
+        },
+        "writes_tok_s": 29.7,
+        "layers_on_gpu": "25/25",
+        "fits_on_8gb_card": true,
+        "speed": {}
+      },
+      "summary": "Small and quick. Fine for short summaries and simple questions on PCs with 8 GB of memory.",
+      "good_for": [
+        "8 GB PCs",
+        "summaries",
+        "simple questions"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF",
+      "source_revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "Qwen3.5-2B-Q4_K_M.gguf",
+          "size": 1280835840,
+          "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-2b-v1/Qwen3.5-2B-Q4_K_M.gguf",
+          "source": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "mmproj-F16.gguf",
+          "size": 668227264,
+          "sha256": "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-2b-v1/mmproj-F16.gguf",
+          "source": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-4b",
+      "name": "Qwen3.5 4B",
+      "family": "Qwen",
+      "maker": "Alibaba Cloud (Qwen team)",
+      "version": "1",
+      "tag": "qwen3.5-4b-v1",
+      "architecture": "qwen35",
+      "params_b": 4,
+      "active_b": 4,
+      "quality": 5.5,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 32,
+      "model_gb": 3.03,
+      "mmproj_gb": 0.37,
+      "download_gb": 3.4,
+      "kv_mb_per_1k": 32.0,
+      "ctx_base_mib": 50,
+      "host_only_gb": 0.33,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:49",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true,
+          "vision": true
+        },
+        "writes_tok_s": 40.9,
+        "layers_on_gpu": "33/33",
+        "fits_on_8gb_card": true,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 2052.1,
+            "write_tok_s": 45.4,
+            "turn_seconds": 3.9,
+            "page_tokens": 3720
+          },
+          "cpu": {
+            "read_tok_s": 43.2,
+            "write_tok_s": 5.7,
+            "turn_seconds": 102.1,
+            "page_tokens": 3720
+          }
+        }
+      },
+      "summary": "A good everyday helper for most laptops: summaries, explanations, forms and pictures.",
+      "good_for": [
+        "most laptops",
+        "everyday questions",
+        "reading pages and pictures"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF",
+      "source_revision": "8d43d974efc48399cb58957ad49c8b26bf5a109c",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "Qwen3.5-4B-Q4_K_M.gguf",
+          "size": 3032091584,
+          "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-4b-v1/Qwen3.5-4B-Q4_K_M.gguf.part01",
+              "size": 1992294400,
+              "sha256": "0ac200186f3270fd150c0c96af053c2c337ca6e8d29ed1314af58345ac9b97f9"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-4b-v1/Qwen3.5-4B-Q4_K_M.gguf.part02",
+              "size": 1039797184,
+              "sha256": "fd1ad1794fc08e0929ec1eb4408bd5495abd8eb983fe102f2b080c3f5c49b259"
+            }
+          ],
+          "source": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/blob/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "mmproj-Qwen3.5-4B-Q8_0.gguf",
+          "size": 366894560,
+          "sha256": "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-4b-v1/mmproj-Qwen3.5-4B-Q8_0.gguf",
+          "source": "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/blob/8d43d974efc48399cb58957ad49c8b26bf5a109c/mmproj-Qwen3.5-4B-Q8_0.gguf"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5-9b",
+      "name": "Qwen3.5 9B",
+      "family": "Qwen",
+      "maker": "Alibaba Cloud (Qwen team)",
+      "version": "1",
+      "tag": "qwen3.5-9b-v1",
+      "architecture": "qwen35",
+      "params_b": 9,
+      "active_b": 9,
+      "quality": 7,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 32,
+      "model_gb": 5.68,
+      "mmproj_gb": 0.92,
+      "download_gb": 6.6,
+      "kv_mb_per_1k": 32.0,
+      "ctx_base_mib": 50,
+      "host_only_gb": 0.53,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:49",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true,
+          "vision": true
+        },
+        "writes_tok_s": 21.6,
+        "layers_on_gpu": "33/33",
+        "fits_on_8gb_card": true,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 1193.1,
+            "write_tok_s": 27.0,
+            "turn_seconds": 5.3,
+            "page_tokens": 3720
+          },
+          "cpu": {
+            "read_tok_s": 33.1,
+            "write_tok_s": 4.1,
+            "turn_seconds": 125.5,
+            "page_tokens": 3720
+          }
+        }
+      },
+      "summary": "Clearly better answers than the small ones, and fast on a graphics card with 8 GB.",
+      "good_for": [
+        "PCs with an 8 GB graphics card",
+        "longer answers",
+        "step-by-step tasks"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+      "source_revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "Qwen3.5-9B-Q4_K_M.gguf",
+          "size": 5680522464,
+          "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-9b-v1/Qwen3.5-9B-Q4_K_M.gguf.part01",
+              "size": 1992294400,
+              "sha256": "7cd02844d436986075044628f114f268caff66575b7d0c24c0571ac83c5a67f3"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-9b-v1/Qwen3.5-9B-Q4_K_M.gguf.part02",
+              "size": 1992294400,
+              "sha256": "c97d694394b3506c3eaa9667cfba0c1f96b3d33b28261b23cb4fc6d82cf9e36b"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-9b-v1/Qwen3.5-9B-Q4_K_M.gguf.part03",
+              "size": 1695933664,
+              "sha256": "7ed619fdab698c133e4f060305496b4da5e2f711bf6ad30930cbd8c6ed8109cc"
+            }
+          ],
+          "source": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "mmproj-F16.gguf",
+          "size": 918166080,
+          "sha256": "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/qwen3.5-9b-v1/mmproj-F16.gguf",
+          "source": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf"
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-e4b",
+      "name": "Gemma 4 E4B",
+      "family": "Gemma",
+      "maker": "Google",
+      "version": "1",
+      "tag": "gemma-4-e4b-v1",
+      "architecture": "gemma4",
+      "params_b": 8,
+      "active_b": 4,
+      "quality": 5.5,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 131072,
+      "layers": 42,
+      "model_gb": 5.15,
+      "mmproj_gb": 0.99,
+      "download_gb": 6.15,
+      "kv_mb_per_1k": 16.0,
+      "ctx_base_mib": 40,
+      "host_only_gb": 2.67,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:51",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true,
+          "vision": true
+        },
+        "writes_tok_s": 51.1,
+        "layers_on_gpu": "43/43",
+        "fits_on_8gb_card": true,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 3030.8,
+            "write_tok_s": 47.7,
+            "turn_seconds": 2.5,
+            "page_tokens": 3744
+          },
+          "cpu": {
+            "read_tok_s": 82.8,
+            "write_tok_s": 6.9,
+            "turn_seconds": 53.2,
+            "page_tokens": 3744
+          }
+        }
+      },
+      "summary": "Google's model for laptops. Good with many languages, and sees pictures.",
+      "good_for": [
+        "laptops with 16 GB",
+        "languages other than English",
+        "pictures"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf",
+      "source_revision": "4b4a2c1d584be7264f87aac328a1bc739ce81b6c",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "gemma-4-E4B_q4_0-it.gguf",
+          "size": 5154941280,
+          "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-e4b-v1/gemma-4-E4B_q4_0-it.gguf.part01",
+              "size": 1992294400,
+              "sha256": "bf3d8f3c4b2ad3df54bb926e3c4572918e3bdadd766bd840cc591f4cbbdaf26a"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-e4b-v1/gemma-4-E4B_q4_0-it.gguf.part02",
+              "size": 1992294400,
+              "sha256": "290d5f797a4d23f286eebd78ec82d9656235c3abcdaaeb3ce6935687f416be87"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-e4b-v1/gemma-4-E4B_q4_0-it.gguf.part03",
+              "size": 1170352480,
+              "sha256": "783b143635fc291b9e6fe15b7ad04ae5c406056c9e88ce3e0f9d35397c2e53b8"
+            }
+          ],
+          "source": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "gemma-4-E4B-it-mmproj.gguf",
+          "size": 991552256,
+          "sha256": "7498a37cb619e55f2fcf87eb931f56e99389ed6d432e4c5c66110694c0d65578",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-e4b-v1/gemma-4-E4B-it-mmproj.gguf",
+          "source": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B-it-mmproj.gguf"
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-12b",
+      "name": "Gemma 4 12B",
+      "family": "Gemma",
+      "maker": "Google",
+      "version": "1",
+      "tag": "gemma-4-12b-v1",
+      "architecture": "gemma4",
+      "params_b": 12,
+      "active_b": 12,
+      "quality": 7.5,
+      "moe": false,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 48,
+      "model_gb": 6.98,
+      "mmproj_gb": 0.18,
+      "download_gb": 7.15,
+      "kv_mb_per_1k": 16.0,
+      "ctx_base_mib": 480,
+      "host_only_gb": 0.6,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:53",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true,
+          "vision": true
+        },
+        "writes_tok_s": 10.2,
+        "layers_on_gpu": "39/49",
+        "fits_on_8gb_card": false,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 454.1,
+            "write_tok_s": 9.5,
+            "turn_seconds": 15.4,
+            "page_tokens": 3748
+          }
+        }
+      },
+      "summary": "Google's mid-size model: strong writing and reasoning. Best with a 12 GB graphics card.",
+      "good_for": [
+        "PCs with a 12 GB graphics card",
+        "writing",
+        "reasoning"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf",
+      "source_revision": "29d097773436b69ff9feafd636ab4cf873786537",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "gemma-4-12b-it-qat-q4_0.gguf",
+          "size": 6975879296,
+          "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-12b-v1/gemma-4-12b-it-qat-q4_0.gguf.part01",
+              "size": 1992294400,
+              "sha256": "42f99a078c3c8f8381d32fd1e9af00aed90c84c121668b1785745dd910211562"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-12b-v1/gemma-4-12b-it-qat-q4_0.gguf.part02",
+              "size": 1992294400,
+              "sha256": "2b20f7ba3f40c06654bc444bb40e5fd68faba4a89c4bab5c6aa373326e88e0f5"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-12b-v1/gemma-4-12b-it-qat-q4_0.gguf.part03",
+              "size": 1992294400,
+              "sha256": "e1d7293293b056a5b50204bfd3a70826f6cffd6c82d4ab086c03eb411b1a6b79"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-12b-v1/gemma-4-12b-it-qat-q4_0.gguf.part04",
+              "size": 998996096,
+              "sha256": "ebf755a884530f2d28bc6da2d541041093fd09fb09894bc95f12bd5694469eee"
+            }
+          ],
+          "source": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "mmproj-gemma-4-12b-it-qat-q4_0.gguf",
+          "size": 175115616,
+          "sha256": "cb018338a7538a9814d994bfe54644c71eb7ed54e31eae2f721e45fd3c260da7",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-12b-v1/mmproj-gemma-4-12b-it-qat-q4_0.gguf",
+          "source": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/mmproj-gemma-4-12b-it-qat-q4_0.gguf"
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "name": "Gemma 4 26B",
+      "family": "Gemma",
+      "maker": "Google",
+      "version": "1",
+      "tag": "gemma-4-26b-a4b-v1",
+      "architecture": "gemma4",
+      "params_b": 26,
+      "active_b": 4,
+      "quality": 8.5,
+      "moe": true,
+      "vision": true,
+      "thinking": true,
+      "thinking_switch": true,
+      "reasoning_levels": false,
+      "ctx_max": 262144,
+      "layers": 30,
+      "model_gb": 14.44,
+      "mmproj_gb": 1.19,
+      "download_gb": 15.63,
+      "kv_mb_per_1k": 20.0,
+      "ctx_base_mib": 300,
+      "host_only_gb": 0.5,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:55",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true,
+          "vision": true
+        },
+        "writes_tok_s": 4.3,
+        "layers_on_gpu": "31/31",
+        "fits_on_8gb_card": false,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 215.2,
+            "write_tok_s": 12.6,
+            "turn_seconds": 22.7,
+            "page_tokens": 3748
+          }
+        }
+      },
+      "summary": "Google's strongest model for a PC. Only about 4B of its 26B parameters work on each word, so it is quicker than its size suggests. Needs 24 GB of memory or more.",
+      "good_for": [
+        "PCs with 32 GB of memory or a 16 GB graphics card",
+        "hard questions",
+        "pictures"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf",
+      "source_revision": "d1c082be9cf3c8a514acf63b8761f4b41935842e",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "gemma-4-26B_q4_0-it.gguf",
+          "size": 14439363584,
+          "sha256": "3eca3b8f6d7baf218a7dd6bba5fb59a56ee25fe2d567b6f5f589b4f697eca51d",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part01",
+              "size": 1992294400,
+              "sha256": "94b4f62087d3df63fe4d4c21259cab86b1fe2c1e08e064028547dc1990bd5fd5"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part02",
+              "size": 1992294400,
+              "sha256": "6e8ede8a42e8764348ba462b9f63cc1b60619a5c207acf9f78b4856e13be8ea4"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part03",
+              "size": 1992294400,
+              "sha256": "eea22107c082a57ab08a01c1d04b1058f9e29f46bd77e30a9c53cde6771bd98f"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part04",
+              "size": 1992294400,
+              "sha256": "246d60fe7ce1c53bacc8395ba7a701f704aed8813695d7bccada5bae060ee3b4"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part05",
+              "size": 1992294400,
+              "sha256": "5662dd57759ad1b6767ec1dde412cece2244def8a6a5f348bf5b51dd5ee62124"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part06",
+              "size": 1992294400,
+              "sha256": "4c50f4b76169d9683e5711af96f2cc487ba38a59f7a7b25335fe3621dc774dbc"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part07",
+              "size": 1992294400,
+              "sha256": "10bfd2ab94da056b9fd6103c539cc5c2e5ba1f28c73909689da0772bcff92ba1"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B_q4_0-it.gguf.part08",
+              "size": 493302784,
+              "sha256": "8db49ce00c7597c3102aea96da30f05a432b203b76f3e68bd6f458f8af9182ba"
+            }
+          ],
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/blob/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B_q4_0-it.gguf"
+        },
+        {
+          "role": "mmproj",
+          "name": "gemma-4-26B-it-mmproj.gguf",
+          "size": 1194828160,
+          "sha256": "a359953a076b877db30c31dbbb4c6d93b4a6e017ee5db5784247e4d4c0dd4f3b",
+          "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gemma-4-26b-a4b-v1/gemma-4-26B-it-mmproj.gguf",
+          "source": "https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/blob/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B-it-mmproj.gguf"
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss-20b",
+      "name": "gpt-oss 20B",
+      "family": "gpt-oss",
+      "maker": "OpenAI",
+      "version": "1",
+      "tag": "gpt-oss-20b-v1",
+      "architecture": "gpt-oss",
+      "params_b": 21,
+      "active_b": 3.6,
+      "quality": 8,
+      "moe": true,
+      "vision": false,
+      "thinking": true,
+      "thinking_switch": false,
+      "reasoning_levels": true,
+      "ctx_max": 131072,
+      "layers": 24,
+      "model_gb": 12.11,
+      "mmproj_gb": 0.0,
+      "download_gb": 12.11,
+      "kv_mb_per_1k": 24.0,
+      "ctx_base_mib": 18,
+      "host_only_gb": 0.6,
+      "tested": {
+        "on": "Windows 11 laptop, Intel Core i7-14700HX, 32 GB, NVIDIA RTX 2000 Ada 8 GB",
+        "engine": "llama.cpp b13099 Vulkan",
+        "when": "2026-12-09 10:58",
+        "checks": {
+          "plain": true,
+          "json_chat": true,
+          "json_act": true
+        },
+        "writes_tok_s": 10.9,
+        "layers_on_gpu": "25/25",
+        "fits_on_8gb_card": false,
+        "speed": {
+          "vulkan": {
+            "read_tok_s": 387.0,
+            "write_tok_s": 12.9,
+            "turn_seconds": 19.6,
+            "page_tokens": 3164
+          }
+        }
+      },
+      "summary": "OpenAI's open model. Strong at reasoning, math and step-by-step tasks; it does not see pictures.",
+      "good_for": [
+        "PCs with 16 GB of memory or more",
+        "reasoning",
+        "math"
+      ],
+      "license": "Apache-2.0",
+      "source_repo": "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF",
+      "source_revision": "41e8a94d15d62070b36cf4553a0250717ecf46b8",
+      "engine_vulkan": "llama-vulkan",
+      "engine_cpu": "llama-cpu",
+      "min_engine": "b13099",
+      "min_helper": 1,
+      "files": [
+        {
+          "role": "model",
+          "name": "gpt-oss-20b-MXFP4.gguf",
+          "size": 12109566624,
+          "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901",
+          "parts": [
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part01",
+              "size": 1992294400,
+              "sha256": "adb34ca94d35ff9b97dfeede5c05808dc107b8694e3e610ec25b7f7798d71f32"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part02",
+              "size": 1992294400,
+              "sha256": "9b77efeaec2b81e3135a6c8da588cf1936800107792df6131b099f6992d7f146"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part03",
+              "size": 1992294400,
+              "sha256": "ff0807b6de8ab3b9d6c3d7699649baf2c604fea64136347fa981d93e4a9b32ad"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part04",
+              "size": 1992294400,
+              "sha256": "305fc1c77d8ab6c1f503c5ed3d545319bb123b2cfb732e75bde714bf57f83c1f"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part05",
+              "size": 1992294400,
+              "sha256": "eaa44a4b63cbb2656add783abff32475aa935ffdfbe9956b3a7d50c404ea7c89"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part06",
+              "size": 1992294400,
+              "sha256": "5bc153b34344be71a87b38ee611336fd90710e5ac036a076e42c07ea37a74774"
+            },
+            {
+              "url": "https://github.com/jasonmichigan/tizcat-models/releases/download/gpt-oss-20b-v1/gpt-oss-20b-MXFP4.gguf.part07",
+              "size": 155800224,
+              "sha256": "d6060d62fb45c012f2aeecf63c34946b78e2eeb9bd7e5d65634780c4aab83e88"
+            }
+          ],
+          "source": "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/blob/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf"
+        }
+      ]
+    }
+  ]
+}

@@ -43,7 +43,11 @@ if "--scripts-only" not in sys.argv:
         z.write(os.path.join(HERE, "Start-TizCat.ps1"), "Start-TizCat.ps1")
         for arc, full in helper:
             z.write(full, "yuzal-helper/" + arc)
-        count += 1 + len(helper)
+        # Yuzal's Local AI helper, built on the other PC by Start-TizCat.ps1
+        # with the C# compiler Windows has.
+        for name in ("TizCatLocalAI.cs", "build.ps1"):
+            z.write(os.path.join(HERE, "..", "..", "localai", name), "localai/" + name)
+        count += 3 + len(helper)
     print(f"{zip_name}: {count} files, {os.path.getsize(out_zip) / 1e6:.0f} MB "
           f"(TizCat {current}; helper {len(helper)} files)")
     shutil.copy2(out_zip, os.path.join(DEST, zip_name))

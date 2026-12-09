@@ -34,6 +34,15 @@ if (-not $healthy) {
   Start-Process -FilePath "python" -ArgumentList "web_dashboard.py" -WorkingDirectory $aiBrowser -WindowStyle Hidden
 }
 
+# Yuzal's Local AI helper (tizcat\localai): rebuilt and registered only when
+# its source changed, so this costs nothing on a normal start. Without it
+# Yuzal cannot check the PC or install a model.
+try {
+  & (Join-Path $JibRoot "localai\build.ps1") | Out-Null
+} catch {
+  Write-Warning "Yuzal's Local AI helper could not be built: $_"
+}
+
 # Until 2026-11-16 the browser was called Jib and its profile was in
 # %LOCALAPPDATA%\Jib; it was copied to TizCat's folder then, and the old
 # copy kept.

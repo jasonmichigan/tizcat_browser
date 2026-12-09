@@ -2,6 +2,10 @@
 // renderer/ui.js), as Yuzal's options page. Everything is stored where
 // Jeep stored it, in the backend's settings.json, so Jeep and Jib share it.
 import { BACKEND_URL as backendUrl } from "./lib/backend.js";
+import * as localai from "./lib/localai.js";
+
+// As in the panel: for now Yuzal uses only models on this PC.
+const LOCAL_ONLY = true;
 
 const q = (sel) => document.querySelector(sel);
 let settings = {};
@@ -38,13 +42,20 @@ async function load() {
   try {
     const d = await (await fetch(backendUrl + "/api/settings")).json();
     settings = (d && d.settings) || {};
+    helperUp = true;
   } catch {
-    q("#s-saved").textContent = "The backend is not running, so nothing can be saved yet.";
-    q("#s-saved").style.color = "var(--warn)";
+    // Without Jeep's Python helper the panel keeps its settings itself;
+    // voice and memory need the helper.
+    settings = (await chrome.storage.local.get("yuzalSettings")).yuzalSettings || {};
+    if (!LOCAL_ONLY) {
+      q("#s-saved").textContent = "The backend is not running, so nothing can be saved yet.";
+      q("#s-saved").style.color = "var(--warn)";
+    }
   }
   const s = settings;
   applyLook(s);
-  q("#s-effort").value = s.effort || "";
+  // A model on this PC keeps its own effort (thinking off unless chosen).
+  q("#s-effort").value = LOCAL_ONLY ? ((await localai.prefs()).effort || "") : s.effort || "";
   q("#s-maxsteps").value = s.max_steps || 6;
   q("#s-readonly").checked = !!s.read_only;
   q("#s-nosubmit").checked = s.no_submit !== false;
@@ -71,8 +82,54 @@ async function load() {
   q("#set-test").onclick = () => testVoice(q("#set-voice").value);
 }
 
+let helperUp = false;
+
+// The models on this PC, and the settings each one starts with.
+async function loadLocalModels() {
+  const eng = q("#s-engine");
+  const hi = await localai.helper("hello");
+  const p = await localai.prefs();
+  const models = (hi.ok && hi.installed) || [];
+  eng.innerHTML = "";
+  for (const m of models) {
+    const o = document.createElement("option");
+    o.value = m.id; o.textContent = m.name || m.id;
+    eng.appendChild(o);
+  }
+  if (!models.length) {
+    const o = document.createElement("option");
+    o.value = ""; o.textContent = hi.ok ? "No model yet: set one up in Yuzal's panel" : "TizCat's Local AI helper is not installed";
+    eng.appendChild(o);
+  }
+  eng.value = models.some((m) => m.id === p.model) ? p.model : (models[0] ? models[0].id : "");
+  const box = q("#s-local-settings");
+  box.innerHTML = "";
+  for (const m of models) {
+    const s = { ctx: 8192, gpu: "auto", ...((p.settings || {})[m.id] || {}) };
+    const row = document.createElement("div");
+    row.className = "srow local-model-row";
+    row.dataset.id = m.id;
+    const ctxs = [4096, 8192, 16384, 32768].filter((c) => c <= ((m.entry && m.entry.ctx_max) || 32768));
+    row.innerHTML = `<span>${escapeHtml(m.name || m.id)}</span>
+      <select class="lm-ctx" title="How much of the conversation and page it keeps in mind">${ctxs.map((c) =>
+        `<option value="${c}"${c === Number(s.ctx) ? " selected" : ""}>${c / 1024}K context</option>`).join("")}</select>
+      <label class="scheck"><input type="checkbox" class="lm-gpu"${s.gpu !== "off" ? " checked" : ""}> graphics card</label>`;
+    box.appendChild(row);
+  }
+  q("#s-memcloud-row").classList.add("hidden");
+}
+
+q("#s-manage").onclick = async () => {
+  try {
+    const w = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+    await chrome.sidePanel.open({ windowId: w.id });
+  } catch { /* the panel may already be open */ }
+  setTimeout(() => chrome.runtime.sendMessage({ type: "yuzal-open-setup" }).catch(() => {}), 400);
+};
+
 // The same list the panel shows, from the same backend call.
 async function loadEngines(current) {
+  if (LOCAL_ONLY) return loadLocalModels();
   const eng = q("#s-engine");
   let list = [];
   try { list = ((await (await fetch(backendUrl + "/api/engines")).json()).engines) || []; } catch { /* ignore */ }
@@ -261,9 +318,18 @@ function closeTab() {
 q("#s-cancel").onclick = closeTab;
 q("#s-done").onclick = async () => {
   const micSel = q("#set-mic");
+  if (LOCAL_ONLY) {
+    const p = await localai.prefs();
+    const perModel = { ...(p.settings || {}) };
+    for (const row of document.querySelectorAll(".local-model-row")) {
+      perModel[row.dataset.id] = { ...(perModel[row.dataset.id] || {}),
+        ctx: Number(row.querySelector(".lm-ctx").value), gpu: row.querySelector(".lm-gpu").checked ? "auto" : "off" };
+    }
+    await localai.savePrefs({ settings: perModel, model: q("#s-engine").value || p.model || "", effort: q("#s-effort").value });
+  }
   const patch = {
-    default_engine: q("#s-engine").value,
-    effort: q("#s-effort").value,
+    default_engine: LOCAL_ONLY ? (q("#s-engine").value ? `tizcat-local|fast|${q("#s-engine").value}` : "") : q("#s-engine").value,
+    ...(LOCAL_ONLY ? {} : { effort: q("#s-effort").value }),
     max_steps: Number(q("#s-maxsteps").value),
     read_only: q("#s-readonly").checked,
     no_submit: q("#s-nosubmit").checked,
@@ -280,6 +346,8 @@ q("#s-done").onclick = async () => {
     tts_voice: q("#set-voice").value,
     language: q("#set-lang").value,
   };
+  const cur = (await chrome.storage.local.get("yuzalSettings")).yuzalSettings || {};
+  await chrome.storage.local.set({ yuzalSettings: { ...cur, ...patch } });
   try {
     const r = await fetch(backendUrl + "/api/settings", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -287,9 +355,11 @@ q("#s-done").onclick = async () => {
     });
     if (!r.ok) throw new Error(String(r.status));
   } catch (e) {
-    q("#s-saved").textContent = "Not saved: the backend did not answer.";
-    q("#s-saved").style.color = "var(--warn)";
-    return;
+    if (!LOCAL_ONLY || helperUp) {
+      q("#s-saved").textContent = "Not saved: the backend did not answer.";
+      q("#s-saved").style.color = "var(--warn)";
+      return;
+    }
   }
   // Open panels pick the new settings up at once.
   chrome.runtime.sendMessage({ type: "yuzal-settings" }).catch(() => {});

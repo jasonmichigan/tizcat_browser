@@ -7,6 +7,7 @@ import * as actuator from "./actuator.js";
 import * as localcmd from "./localcmd.js";
 import * as tabs from "./tabs.js";
 import * as cdp from "./cdp.js";
+import * as localai from "./localai.js";
 
 const MAX_AUTO_ITERATIONS = 6;   // default when nothing is configured
 const MAX_STEPS_CAP = 30;        // hard ceiling the settings cannot exceed
@@ -37,6 +38,17 @@ export function isAuthPage(ps) {
 
 let _stop = false;
 export function requestStop() { _stop = true; }
+
+// The conversation so far, for the model on this PC (the Python helper kept
+// it for the other engines). The panel clears it for a new chat.
+let localHistory = [];
+export function clearHistory() { localHistory = []; }
+export function setHistory(turns) { localHistory = Array.isArray(turns) ? turns.slice(-8) : []; }
+function remember(role, content) {
+  if (!content) return;
+  localHistory.push({ role, content: String(content).slice(0, 1000) });
+  if (localHistory.length > 8) localHistory = localHistory.slice(-8);
+}
 
 // new_tab and switch_tab move Yuzal to a different page. The rest of the
 // batch has to act on the new one.
@@ -72,7 +84,7 @@ async function runTurn(text, opts, emit) {
   const maxSteps = Math.max(1, Math.min(MAX_STEPS_CAP, Number(opts.max_steps) || MAX_AUTO_ITERATIONS));
 
   // EFFICIENT engines run trivial page commands instantly with no model call.
-  const isEfficient = mode === "efficient" || (engine === "claude" && mode === "fast");
+  const isEfficient = mode === "efficient" || engine === "tizcat-local" || (engine === "claude" && mode === "fast");
   if (isEfficient) {
     const cmd = localcmd.parse(text);
     if (cmd) {
@@ -94,8 +106,9 @@ async function runTurn(text, opts, emit) {
     }
   }
 
+  const onPc = engine === "tizcat-local";
   let wantVision;
-  if (engine === "local-ai") {
+  if (engine === "local-ai" || onPc) {
     wantVision = VISION_HINT_RE.test(text);
   } else {
     if (mode !== "strong" && VISION_HINT_RE.test(text)) mode = "moderate";
@@ -127,15 +140,24 @@ async function runTurn(text, opts, emit) {
     // current, and awaited, so /api/chat reads THIS page's status.
     if (wantVision) emit({ type: "status", text: "capturing the page…" });
     const shot = pageState._error ? { b64: "", region: null } : await perception.capture(tabId);
-    await backend.postVisionStatus(shot.b64, pageState);
+    if (!onPc) await backend.postVisionStatus(shot.b64, pageState);
     const useVision = wantVision && !!shot.b64;
     if (wantVision && !useVision) {
       emit({ type: "status", text: "couldn't capture the page, answering from its text" });
     }
 
-    emit({ type: "status", text: engine === "local-ai" ? "thinking (local)…" : "thinking…" });
+    emit({ type: "status", text: engine === "local-ai" || onPc ? "thinking (local)…" : "thinking…" });
     let decision;
-    try {
+    if (onPc) {
+      decision = await localai.decide({
+        text: userMsg, pageState, lastResults: lastResults.map((r) => r.line),
+        history: localHistory, replyIn: reply_in, effort, modelId: model,
+        modelEntry: opts.model_entry || null, attachments: opts.attachments || [],
+        screenshotB64: useVision ? shot.b64 : "", wantedVision: useVision,
+      }, (t) => emit({ type: "status", text: t }));
+      if (iter === 0) remember("user", text);
+      remember("assistant", decision.message_to_user);
+    } else try {
       decision = await backend.postChat({
         message: userMsg,
         page_state: pageState,
@@ -173,7 +195,7 @@ async function runTurn(text, opts, emit) {
           emit({ type: "message", role: "assistant", text: action.args?.question || "Could you clarify?" });
           results.push(actuator.ok("ask_user", "asked"));
           emit({ type: "receipts", results: results.map((r) => r.line) });
-          backend.postActionResult(results);
+          if (!onPc) backend.postActionResult(results);
           emit({ type: "done" });
           return;
         }
@@ -184,7 +206,7 @@ async function runTurn(text, opts, emit) {
         emit({ type: "receipt", line: res.line, ok: res.ok });
       }
       lastResults = results;
-      backend.postActionResult(results);
+      if (!onPc) backend.postActionResult(results);
     } else {
       lastResults = [];
     }

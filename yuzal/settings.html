@@ -21,7 +21,11 @@
       <div class="setpanes">
         <section class="setpane" data-pane="ai">
           <h3>AI</h3>
-          <label class="srow">Engine at startup<select id="s-engine"></select></label>
+          <label class="srow">Model<select id="s-engine"></select></label>
+          <p class="shint" id="s-local-hint">Yuzal's models run on this PC, so what you ask stays
+            here. Add, change or remove them in her panel: <b>Model</b>, then
+            <b>Add, change or remove models</b>. <button class="abtn" id="s-manage">Open the model list</button></p>
+          <div id="s-local-settings"></div>
           <label class="srow">Effort<select id="s-effort">
             <option value="">default (each model decides)</option>
             <option value="low">low</option>
@@ -30,11 +34,10 @@
             <option value="xhigh">xhigh</option>
             <option value="max">max</option>
           </select></label>
-          <p class="shint">Claude takes all five levels. A model on this PC has one
-            dial: anything above <b>low</b> turns its thinking on, which is two to
-            three times slower, and a model with no thinking mode is left alone.
-            <b>default</b> means no thinking for a local model: it is the setting
-            most of the waiting used to come from.</p>
+          <p class="shint">A model on this PC has one dial: anything above <b>low</b>
+            turns its thinking on, which is two to three times slower, and a model
+            with no thinking mode is left alone. <b>default</b> means no thinking:
+            it is the setting most of the waiting used to come from.</p>
           <label class="srow">Maximum steps per request
             <input type="number" id="s-maxsteps" min="1" max="30" /></label>
           <p class="shint">One step is: read the page, decide, act. Yuzal stops at this
@@ -109,7 +112,7 @@
             budgets stays on disk rather than being lost. Cloud models have room to
             spare; a model running on this PC has a far smaller window, and filling it
             with memory leaves less for the page it has to read.</p>
-          <label class="srow">Claude and Gemini
+          <label class="srow hidden" id="s-memcloud-row">Cloud models
             <input type="range" id="s-memcloud" min="2" max="100" step="2" />
             <span id="s-memcloud-val" class="sval"></span></label>
           <label class="srow">Models on this PC

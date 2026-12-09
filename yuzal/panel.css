@@ -664,3 +664,39 @@ body.row-resizing * { cursor: ns-resize !important; }
 #panel { height: 100vh; }
 /* Shown in the chat when the backend is not answering: how to start it. */
 .bubble.note code { font-family: ui-monospace, monospace; font-size: 11px; }
+
+/* ---- Local AI setup (setup.js): shown in place of the chat ---- */
+#panel.setup-open #chat, #panel.setup-open #composer, #panel.setup-open #status,
+#panel.setup-open #voicebar, #panel.setup-open #agent-tab-bar { display: none !important; }
+#setup { flex: 1; overflow-y: auto; padding: 12px 14px 18px; color: var(--dirt-fg); line-height: 1.45; }
+#setup p { margin: 6px 0 10px; }
+#setup a { color: var(--dirt-user); }
+.setup-head { display: flex; align-items: center; margin-bottom: 6px; }
+.setup-title { font-weight: 700; font-size: 15px; }
+.setup-x { margin-left: auto; background: transparent; border: none; color: var(--dirt-fg); cursor: pointer; font-size: 14px; }
+.setup-strong { font-weight: 600; }
+.setup-small { font-size: 12px; color: var(--dirt-soft); }
+.setup-note { background: var(--dirt-mid); border-left: 3px solid var(--warn); padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
+.setup-card, .setup-model { background: var(--dirt-bubble); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.setup-model.best { outline: 2px solid var(--dirt-user); }
+.setup-model.nofit { opacity: 0.7; }
+.sm-name { font-weight: 700; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sm-badge { font-size: 11px; font-weight: 600; background: var(--dirt-user); color: var(--dirt-ink); border-radius: 999px; padding: 1px 8px; }
+.sm-badge.ok { background: var(--ok); }
+.sm-sum { margin: 4px 0; }
+.sm-fit { margin: 6px 0; font-size: 12.5px; }
+.sm-settings summary, .setup-more summary { cursor: pointer; font-size: 12.5px; margin: 4px 0; }
+.setup-more { margin-top: 12px; }
+.setup-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.setup-row button, .setup-inst button, .setup-link { border: 1px solid var(--dirt-line); background: var(--dirt-mid); color: var(--dirt-fg);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+.setup-row button.primary { background: var(--dirt); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.setup-row button:disabled { opacity: 0.5; cursor: default; }
+.setup-link { display: block; width: 100%; text-align: center; margin: 4px 0 6px; }
+.setup-field { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; font-size: 12.5px; }
+.setup-field select { padding: 5px; border-radius: 6px; border: 1px solid var(--dirt-line); background: var(--dirt-pale); color: var(--dirt-ink); }
+.setup-check { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin: 6px 0; }
+.setup-inst { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.setup-inst span { flex: 1; }
+.setup-bar { height: 10px; border-radius: 999px; background: var(--dirt-mid); overflow: hidden; margin: 10px 0 6px; }
+.setup-fill { height: 100%; width: 0; background: var(--dirt-user); transition: width 0.4s; }

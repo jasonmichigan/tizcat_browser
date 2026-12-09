@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Yuzal",
   "version": "0.1.0",
-  "description": "TizCat’s assistant. Reads and drives the page you are on; its brain is Jeep’s Python backend on this computer.",
+  "description": "TizCat’s assistant. Reads and drives the page you are on, with an AI model that runs on this PC.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5GBW+qAb4mQhaBuQwxg8SGMJYvobw+qGZBGoEHDpg95+W/Oa2lnL/8OKlzIIhaL78FnVR91GL5ZkkYzEW6pZfNqfMO5nD/NQn37Z3xOcZoQ19sSyrwd563j+jTMdFT9bvkTmicACtAC5qPeM/H+yZ8pvdzdj5w/3k/H36iImfJmsxBsBdA0EJF7sj4jKEAIxDIK0usPicrlYU7KSnmzXJKHFnWij20m4puP8Moxq2In2xiqXezSo8nULFmV+yP6wpdYGsbhgHZ0FOxb820YSPecj9umKuRpZIMa4ACvqznx6DChhf9WJbsjp3mgdKKGfjMRe8fQBB5vMdewr7IZ7kwIDAQAB",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -12,7 +12,8 @@
     "storage",
     "contextMenus",
     "downloads",
-    "power"
+    "power",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"

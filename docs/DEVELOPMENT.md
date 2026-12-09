@@ -12,6 +12,8 @@ longer stops anyone from using TizCat.
 | Website, accounts, ads, Rewards, live settings, feature switches | The tizcat.com project (`C:\University\Business\my_ai\tizcat.com`, since 2026-12-05) | `deploy.ps1 <part>` there (see its `HANDOVER.md`) | seconds |
 | New Tab page, Rewards panel, notification ads, JibWallet's panel | `modules\<name>\` | restart TizCat (`run.ps1` copies modules in) | a restart |
 | Yuzal | `yuzal\` | restart TizCat | a restart |
+| Yuzal's Local AI helper (checks the PC, installs and runs models) | `localai\` (see its `README.md`) | `run.ps1` and `install.ps1` rebuild and register it when its source changed | seconds |
+| Which local models and engine build TizCat offers | `catalog.json` in github.com/jasonmichigan/tizcat-models (public; made by `localai\make_catalog.py`) | push the catalog: every TizCat reads it within six hours | minutes, after the model tests |
 | TizCat's own change to one area of Chromium (the importer, the Profile page, the module loader) | `patches\`, edited in `C:\tizcat\src` | `build.ps1` recompiles only what changed, then the tests, then `install.ps1` | about 2 to 15 minutes |
 | A build setting (`build\args.gn`), the compilers, a new Chromium version | `build\args.gn`, `CHROMIUM_VERSION` | a full rebuild in its own window, then the tests, then `install.ps1` | 11 to 16 hours, with TizCat open and usable throughout |
 
@@ -101,6 +103,8 @@ environment variable `TIZCAT_EXE` set to its `chrome.exe`:
 | `node --test tests\sync-unit.test.mjs` | sync's merge rules, no browser | seconds |
 | `node tests\yuzal-live.js` | Yuzal in TizCat, with one real AI answer when her backend runs | 3 minutes |
 | `node --test tests\yuzal-unit.test.mjs` | Yuzal's safety rules, no browser | seconds |
+| `node --test tests\localai-unit.test.mjs` | which local model and settings Yuzal suggests for several kinds of PC, how a model's reply is read | seconds |
+| `node tests\localai-live.js` | the local AI setup end to end on a throwaway profile and folder: PC check, suggestion, the typed-in form, installing the smallest model from a local copy of the catalog, an answer about a page | 2 minutes |
 | `node tests\wallet-live.js` | JibWallet's placeholder: built in, its button on the toolbar, its panel takes no password, its links work; a photo in `tests\out` | 1 minute |
 
 ## Chromium updates, every four weeks

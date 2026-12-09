@@ -195,7 +195,12 @@ const ok = (name, cond, saw) => { out[name] = { pass: !!cond, saw }; if (!cond) 
 
     // 10. The model, if the backend is up: one short real turn.
     const health = await fetch("http://127.0.0.1:5050/api/health").then((r) => r.json()).catch(() => null);
-    if (health && health.ok) {
+    // Since 2026-12-09 Yuzal answers only with a model on this PC (LOCAL_ONLY
+    // in panel.js); that path is tested end to end by localai-live.js.
+    const localOnly = await panel.ev(`[...document.querySelectorAll('#engine option')].every(o => o.value === '__setup__' || o.value.startsWith('tizcat-local|'))`);
+    if (localOnly) {
+      out["answers from the page through the backend"] = { pass: null, saw: "skipped: Yuzal is local-only; see localai-live.js" };
+    } else if (health && health.ok) {
       await panel.ev(`document.getElementById('input').value = ''`);
       await send("In one short sentence, what is the heading on this page?");
       const answer = await until(() => panel.ev(`(() => { const b = [...document.querySelectorAll('.bubble.assistant')]; const t = b.length ? b[b.length-1].textContent : ''; return /second page/i.test(t) || /error/i.test(t) ? t : null; })()`), 180000, 1000);

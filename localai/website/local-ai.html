@@ -1,0 +1,87 @@
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Local AI</span>
+    <h1>Yuzal's AI, on your own PC</h1>
+    <p class="lead">TizCat installs with no AI in it. When you open Yuzal, she helps you pick an AI model that suits your PC and installs it. From then on she answers with that model, on your PC: what you ask and the pages she reads never leave it, there is no account, and it costs nothing.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">How it works</span>
+      <h2>Four steps, the first time you open Yuzal</h2>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>She checks your PC, if you say yes</h3><p>Its memory, processor, graphics card and free disk space. Nothing is sent anywhere. If you would rather not, you type those details in yourself.</p></div>
+      <div class="step"><h3>She suggests a model and its settings</h3><p>The strongest model that still answers quickly on your PC, and how to run it: on the graphics card or the processor, and how much of a conversation it keeps in mind.</p></div>
+      <div class="step"><h3>You read about it, and install it</h3><p>This page explains each model. Installing downloads it from TizCat's own copy on GitHub, and every file is checked against its fingerprint first.</p></div>
+      <div class="step"><h3>She answers on your PC</h3><p>An AI engine called llama.cpp runs the model on your PC, only while TizCat needs it. You can change or remove a model at any time.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container split">
+    <div>
+      <span class="eyebrow">What a model is</span>
+      <h2>A file of numbers that writes answers</h2>
+      <p>An AI model is a large file, from one to sixteen gigabytes, holding what it learned from reading. To answer, your PC reads through that file once for every word it writes. That is why size matters: a bigger model usually answers better, but needs more memory and writes more slowly.</p>
+      <ul class="check-list">
+        <li><strong>A graphics card with its own memory</strong> (NVIDIA, AMD or Intel Arc) reads the file fastest. A model that fits in that memory answers quickly.</li>
+        <li><strong>Without one</strong>, the processor and the PC's memory do the work. Smaller models still answer at a comfortable pace.</li>
+        <li><strong>Some models read only part of themselves for each word</strong> (Gemma 4 26B and gpt-oss 20B). They answer like big models but run nearly as fast as small ones, if the PC has the memory to hold them.</li>
+        <li><strong>Models that see</strong> can look at a screenshot of the page, so they can answer about pictures, charts and layouts.</li>
+      </ul>
+    </div>
+    <div class="callout info">
+      <strong>Which versions you get</strong>
+      <p>TizCat tests every model version on its engine before offering it, and lists exactly those versions in its catalog. Yuzal installs only what the catalog lists, from <a href="https://github.com/jasonmichigan/tizcat-models">github.com/jasonmichigan/tizcat-models</a>. Each model file is the maker's own, unchanged: its fingerprint (SHA-256) matches the original published on Hugging Face, and TizCat checks it before the model is used.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="models">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">The models</span>
+      <h2>Qwen, Gemma and gpt-oss</h2>
+      <p class="lead">Three families of open models, from Alibaba Cloud's Qwen team, Google and OpenAI. All are free to use under the Apache 2.0 license. Yuzal suggests one for your PC; the speeds below were measured on a laptop with an 8 GB NVIDIA graphics card and 32 GB of memory.</p>
+    </div>
+    <div class="grid grid-2">
+      <div class="card" id="qwen3.5-0.8b"><h3>Qwen3.5 0.8B</h3><p>The smallest, a 1 GB download. Quick, simple answers on almost any PC, but it often gets harder questions wrong and reads pictures poorly.</p><p><strong>Suits:</strong> very small PCs. <strong>Sees pictures:</strong> barely.</p></div>
+      <div class="card" id="qwen3.5-2b"><h3>Qwen3.5 2B</h3><p>Small and quick, a 2 GB download. Fine for short summaries and simple questions on PCs with 8 GB of memory.</p><p><strong>Suits:</strong> 8 GB laptops. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="qwen3.5-4b"><h3>Qwen3.5 4B</h3><p>A good everyday helper for most laptops, a 3.4 GB download: summaries, explanations, forms and pictures. About 45 tokens a second on the test laptop.</p><p><strong>Suits:</strong> most laptops. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="qwen3.5-9b"><h3>Qwen3.5 9B</h3><p>Clearly better answers than the small ones, a 6.6 GB download. About 27 tokens a second, fully on an 8 GB graphics card.</p><p><strong>Suits:</strong> PCs with an 8 GB graphics card. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="gemma-4-e4b"><h3>Gemma 4 E4B</h3><p>Google's model for laptops, a 6.1 GB download. Good with many languages. About 50 tokens a second on the test laptop.</p><p><strong>Suits:</strong> laptops with 16 GB of memory. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="gemma-4-12b"><h3>Gemma 4 12B</h3><p>Google's mid-size model, a 7.2 GB download: strong writing and reasoning. About 10 tokens a second on an 8 GB card, where it does not quite fit; best with 12 GB.</p><p><strong>Suits:</strong> PCs with a 12 GB graphics card. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="gemma-4-26b-a4b"><h3>Gemma 4 26B</h3><p>Google's strongest model for a PC, a 15.6 GB download. Only about 4 billion of its 26 billion parameters work on each word, so it is quicker than its size suggests. On the test laptop, where most of it stays in the PC's memory beside the 8 GB card, it writes about 13 tokens a second and takes about 20 seconds to answer about a long page; on a 16 GB card it is fast.</p><p><strong>Suits:</strong> PCs with 32 GB of memory, or a 16 GB graphics card. <strong>Sees pictures:</strong> yes.</p></div>
+      <div class="card" id="gpt-oss-20b"><h3>gpt-oss 20B</h3><p>OpenAI's open model, a 12.1 GB download. Strong at reasoning, math and step-by-step tasks, and it thinks before it answers. On the test laptop it writes about 13 tokens a second, partly from the PC's memory, and takes about 20 seconds to answer about a long page.</p><p><strong>Suits:</strong> PCs with 16 GB of memory or more. <strong>Sees pictures:</strong> no.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Your choice</span>
+      <h2>Change it, tune it, remove it</h2>
+    </div>
+    <div class="grid grid-3">
+      <div class="card"><h3>Change</h3><p>In Yuzal's panel, open <strong>Model</strong>, then <strong>Add, change or remove models</strong>. You can keep several and switch between them.</p></div>
+      <div class="card"><h3>Tune</h3><p>Each model's settings are in Yuzal's Ai settings: how much of a conversation it keeps in mind, and whether it uses the graphics card. The suggested settings fit your PC; change them only if answers are cut short or slow.</p></div>
+      <div class="card"><h3>Remove</h3><p>Removing a model deletes its file and frees the disk space at once. Nothing of it stays behind.</p></div>
+    </div>
+    <div class="callout">
+      <strong>What a local model is not</strong>
+      <p>A model on a PC is smaller than the big cloud models, and it can misread a page or be wrong. Check what Yuzal tells you before acting on it, especially with money or health. Speeds are measurements on one laptop and guesses for others; yours may differ.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container doc-body">
+    <h2>Licenses and makers</h2>
+    <p>Qwen3.5 models: Alibaba Cloud's Qwen team, Apache 2.0, in the GGUF format from the ggml-org and Unsloth conversions. Gemma 4 models: Google, Apache 2.0, Google's own quantized GGUF files. gpt-oss 20B: OpenAI, Apache 2.0, in ggml-org's GGUF conversion. The engine: llama.cpp by ggml-org, MIT license. TizCat redistributes the files unchanged, with their licenses, at <a href="https://github.com/jasonmichigan/tizcat-models">github.com/jasonmichigan/tizcat-models</a>.</p>
+  </div>
+</section>

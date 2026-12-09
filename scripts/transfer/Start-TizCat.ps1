@@ -7,8 +7,9 @@
 #    update, because it writes its logs and memory next to itself and
 #    C:\Program Files is read-only for everyday use.
 # 2. The helper is started in the background if it is not running yet (it
-#    answers at http://127.0.0.1:5050). Without Python, TizCat still starts;
-#    only Yuzal waits.
+#    answers at http://127.0.0.1:5050). Without Python, TizCat still starts,
+#    and Yuzal still works with a model on this PC (the Local AI helper,
+#    which needs no Python); only voice, files and chat history wait.
 # 3. TizCat starts with its own profile, apart from Chrome's.
 param(
   [string]$UserData = (Join-Path $env:LOCALAPPDATA "TizCat\User Data"),
@@ -45,6 +46,13 @@ if ($py) {
 if (-not $healthy -and $python -and (Test-Path (Join-Path $Helper "web_dashboard.py"))) {
   $env:JEEP_NO_BROWSER = "1"   # the helper must not open its old browser window
   Start-Process -FilePath $python -ArgumentList $pyArgs -WorkingDirectory $Helper -WindowStyle Hidden
+}
+
+# Yuzal's Local AI helper (checks the PC, installs and runs local models):
+# built and registered for this Windows user when it is new or changed.
+$localAi = Join-Path $app "localai\build.ps1"
+if (Test-Path $localAi) {
+  try { & $localAi | Out-Null } catch { }
 }
 
 # 3. TizCat.

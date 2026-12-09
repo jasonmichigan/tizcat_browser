@@ -149,6 +149,10 @@ foreach ($part in @("yuzal", "modules")) {
   }
 }
 $global:LASTEXITCODE = 0
+# Yuzal's Local AI helper: it lives outside the install folder
+# (%LOCALAPPDATA%\TizCat\Local AI\helper), so every install shares it, and
+# the models it installed stay when TizCat is updated.
+& (Join-Path $JibRoot "localai\build.ps1")
 
 # Which saved version of TizCat's files this install was built from, so any
 # installed TizCat can be traced back (and rebuilt): source.txt in the
