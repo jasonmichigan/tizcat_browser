@@ -39,9 +39,21 @@
       </label>
       <label class="erow" for="effort">
         <span class="elab">Effort</span>
-        <select id="effort" title="How hard the model thinks before answering">
-          <option value="">default</option>
+        <select id="effort" title="How long the model may think before answering">
+          <option value="">no thinking</option>
         </select>
+      </label>
+      <label class="erow" for="reads" id="reads-wrap">
+        <span class="elab">Reads</span>
+        <span class="eval reads-val">
+          <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+          <select id="reads" title="What Yuzal reads of the page">
+            <option value="auto">auto</option>
+          </select>
+        </span>
       </label>
       <label class="erow" id="ro-wrap"
              title="Read-only: Yuzal may look at and read pages, but every action that could change one is refused.">

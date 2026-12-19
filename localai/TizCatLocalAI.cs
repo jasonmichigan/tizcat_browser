@@ -9,7 +9,9 @@
 //     GitHub releases, only the versions listed in TizCat's catalog, and
 //     checks every file against the SHA-256 fingerprint the catalog gives;
 //   - starts and stops the engine on 127.0.0.1, with a random key, so only
-//     Yuzal can talk to it.
+//     Yuzal can talk to it;
+//   - reads the text in a screenshot with Windows' own text recognition
+//     (OCR), when the person has chosen OCR under Reads.
 //
 // TizCat starts it through Chromium's native messaging (com.tizcat.localai):
 // one JSON message in, one out, each prefixed with its length. Downloads run
@@ -46,7 +48,8 @@ namespace TizCat.LocalAI
     {
         // Raise when the catalog needs something this helper cannot do. A
         // catalog entry with "min_helper" above this is not offered.
-        public const int HelperVersion = 1;
+        // 2: OCR ("ocr").
+        public const int HelperVersion = 2;
 
         public const string CatalogUrl =
             "https://raw.githubusercontent.com/jasonmichigan/tizcat-models/main/catalog.json";
@@ -204,6 +207,7 @@ namespace TizCat.LocalAI
                 case "remove": return Installer.Remove(Str(req, "id"));
                 case "remove_all": return Installer.RemoveAll();
                 case "start": return Server.Start(req);
+                case "ocr": return Ocr.Read(Str(req, "image"));
                 case "stop": Server.Stop(); return Ok();
                 case "status":
                 {
@@ -1391,6 +1395,9 @@ namespace TizCat.LocalAI
                 args.Append(" --log-file ").Append(Quote(log));
                 // Hand the memory back after half an hour of no questions.
                 args.Append(" --sleep-idle-seconds 1800");
+                // When Yuzal caps the thinking (Effort), the model is told why
+                // its thinking stopped, so it goes straight to the answer.
+                args.Append(" --reasoning-budget-message ").Append(Quote(" Time is up, so I will answer now."));
 
                 var psi = new ProcessStartInfo(exe, args.ToString());
                 psi.UseShellExecute = true;
@@ -1468,6 +1475,109 @@ namespace TizCat.LocalAI
             if (at < 0) return "";
             int end = text.IndexOf('\n', at);
             return (end > at ? text.Substring(at, end - at) : text.Substring(at)).Trim();
+        }
+    }
+
+    // Text from a screenshot, read by Windows' own text recognition
+    // (Windows.Media.Ocr): built into Windows 10 and 11, offline, about a
+    // quarter of a second for a screen, with any model, including one that
+    // cannot see pictures. The Windows types are looked up while running, so
+    // the helper still compiles with the plain .NET Framework compiler and
+    // needs no Windows SDK.
+    static class Ocr
+    {
+        const string Rt = ", System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089";
+        const int MaxChars = 20000;
+        static MethodInfo asTask;
+
+        static Type WinRt(string name)
+        {
+            return Type.GetType(name + ", Windows.Foundation, ContentType=WindowsRuntime", true);
+        }
+
+        static object Await(object operation, Type result)
+        {
+            var task = (System.Threading.Tasks.Task)asTask.MakeGenericMethod(result).Invoke(null, new[] { operation });
+            if (!task.Wait(20000)) throw new TimeoutException("it took longer than 20 seconds");
+            return task.GetType().GetProperty("Result").GetValue(task, null);
+        }
+
+        static object Get(object o, string property)
+        {
+            return o.GetType().GetProperty(property).GetValue(o, null);
+        }
+
+        public static Dictionary<string, object> Read(string image)
+        {
+            if (string.IsNullOrEmpty(image)) return Program.Fail("No picture was given to read.");
+            int comma = image.IndexOf(',');
+            if (image.StartsWith("data:", StringComparison.Ordinal) && comma > 0) image = image.Substring(comma + 1);
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(image); }
+            catch { return Program.Fail("The picture could not be read (not base64)."); }
+
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                if (asTask == null)
+                {
+                    Type ext = Type.GetType("System.WindowsRuntimeSystemExtensions" + Rt, true);
+                    foreach (var m in ext.GetMethods())
+                    {
+                        if (m.Name == "AsTask" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1
+                            && m.GetParameters()[0].ParameterType.Name == "IAsyncOperation`1") { asTask = m; break; }
+                    }
+                    if (asTask == null) throw new MissingMethodException("AsTask");
+                }
+                Type streams = Type.GetType("System.IO.WindowsRuntimeStreamExtensions" + Rt, true);
+                Type tDecoder = WinRt("Windows.Graphics.Imaging.BitmapDecoder");
+                Type tBitmap = WinRt("Windows.Graphics.Imaging.SoftwareBitmap");
+                Type tEngine = WinRt("Windows.Media.Ocr.OcrEngine");
+                Type tResult = WinRt("Windows.Media.Ocr.OcrResult");
+
+                object engine = tEngine.GetMethod("TryCreateFromUserProfileLanguages").Invoke(null, null);
+                if (engine == null)
+                    return Program.Fail("Windows has no text recognition for this PC's languages. It comes with a language's "
+                        + "optional features in Settings, Time & language, Language & region.");
+
+                object stream = streams.GetMethod("AsRandomAccessStream").Invoke(null, new object[] { new MemoryStream(bytes) });
+                MethodInfo create = null;
+                foreach (var m in tDecoder.GetMethods())
+                    if (m.Name == "CreateAsync" && m.GetParameters().Length == 1) { create = m; break; }
+                object decoder = Await(create.Invoke(null, new[] { stream }), tDecoder);
+                object bitmap = Await(tDecoder.GetMethod("GetSoftwareBitmapAsync", Type.EmptyTypes).Invoke(decoder, null), tBitmap);
+                long width = Convert.ToInt64(Get(bitmap, "PixelWidth")), height = Convert.ToInt64(Get(bitmap, "PixelHeight"));
+                long most = Convert.ToInt64(tEngine.GetProperty("MaxImageDimension").GetValue(null, null));
+                if (width > most || height > most)
+                    return Program.Fail("The picture is too large for Windows text recognition (" + width + " x " + height + ").");
+
+                object result = Await(tEngine.GetMethod("RecognizeAsync").Invoke(engine, new[] { bitmap }), tResult);
+                var text = new StringBuilder();
+                int lines = 0;
+                foreach (var line in (System.Collections.IEnumerable)Get(result, "Lines"))
+                {
+                    string t = Convert.ToString(Get(line, "Text"));
+                    if (string.IsNullOrEmpty(t)) continue;
+                    if (text.Length + t.Length + 1 > MaxChars) break;
+                    text.Append(t).Append('\n');
+                    lines++;
+                }
+                var d = Program.Ok();
+                d["text"] = text.ToString().TrimEnd();
+                d["lines"] = lines;
+                d["lang"] = Convert.ToString(Get(Get(engine, "RecognizerLanguage"), "LanguageTag"));
+                d["width"] = width;
+                d["height"] = height;
+                d["ms"] = watch.ElapsedMilliseconds;
+                return d;
+            }
+            catch (Exception e)
+            {
+                Exception inner = e;
+                while (inner.InnerException != null) inner = inner.InnerException;
+                Log.Write("ocr failed: " + e);
+                return Program.Fail("Windows text recognition failed: " + inner.Message);
+            }
         }
     }
 }

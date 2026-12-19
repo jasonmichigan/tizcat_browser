@@ -57,7 +57,7 @@ function retarget(ctx) {
 }
 
 // Run one user turn. `emit(ev)` streams status/messages/receipts to the panel.
-// opts: { engine, mode, model, voice_mode, reply_in, effort, read_only,
+// opts: { engine, mode, model, voice_mode, reply_in, effort, reads, read_only,
 //         no_submit, max_steps }
 export async function run({ text, opts }, emit) {
   _stop = false;
@@ -107,8 +107,14 @@ async function runTurn(text, opts, emit) {
   }
 
   const onPc = engine === "tizcat-local";
+  // What Yuzal reads of the page (the eye under Reads): auto, text, ocr, both.
+  const reads = localai.normalReads(opts.reads);
   let wantVision;
-  if (engine === "local-ai" || onPc) {
+  if (onPc) {
+    // A screenshot for the model itself only on auto, when the question is
+    // about how something looks; the other choices say exactly what is read.
+    wantVision = reads === "auto" && VISION_HINT_RE.test(text);
+  } else if (engine === "local-ai") {
     wantVision = VISION_HINT_RE.test(text);
   } else {
     if (mode !== "strong" && VISION_HINT_RE.test(text)) mode = "moderate";
@@ -117,6 +123,7 @@ async function runTurn(text, opts, emit) {
 
   let lastResults = [];
   let userMsg = text;
+  let ocrNote = "";
 
   for (let iter = 0; iter < maxSteps; iter++) {
     if (_stop) { emit({ type: "status", text: "stopped" }); emit({ type: "done" }); return; }
@@ -146,6 +153,23 @@ async function runTurn(text, opts, emit) {
       emit({ type: "status", text: "couldn't capture the page, answering from its text" });
     }
 
+    let ocrText = "";
+    if (onPc && localai.wantsOcr(reads, pageState)) {
+      if (shot.b64) {
+        emit({ type: "status", text: "reading the screen (OCR)…" });
+        const o = await localai.ocr(shot.b64);
+        if (o.ok) ocrText = o.text || "";
+        else if (reads !== "auto") {
+          emit({ type: "status", text: "OCR did not work, answering from the page's text" });
+          ocrNote = o.missing || /unknown request/i.test(o.error || "")
+            ? " (OCR needs TizCat's updated Local AI helper: restart TizCat once.)"
+            : ` (OCR did not work: ${o.error || "unknown error"})`;
+        }
+      } else if (reads !== "auto") {
+        emit({ type: "status", text: "couldn't capture the page for OCR, answering from its text" });
+      }
+    }
+
     emit({ type: "status", text: engine === "local-ai" || onPc ? "thinking (local)…" : "thinking…" });
     let decision;
     if (onPc) {
@@ -154,7 +178,12 @@ async function runTurn(text, opts, emit) {
         history: localHistory, replyIn: reply_in, effort, modelId: model,
         modelEntry: opts.model_entry || null, attachments: opts.attachments || [],
         screenshotB64: useVision ? shot.b64 : "", wantedVision: useVision,
+        reads, ocrText,
       }, (t) => emit({ type: "status", text: t }));
+      if (ocrNote) {
+        decision.message_to_user = (decision.message_to_user || "").trimEnd() + ocrNote;
+        ocrNote = "";
+      }
       if (iter === 0) remember("user", text);
       remember("assistant", decision.message_to_user);
     } else try {

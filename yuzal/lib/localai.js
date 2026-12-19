@@ -49,6 +49,92 @@ export async function savePrefs(patch) {
   return next;
 }
 
+// ---------------------------------------------------------------------------
+// Effort: how long the model may think before it answers
+// ---------------------------------------------------------------------------
+// Qwen3.5 and Gemma 4 have a thinking switch; the engine can also cap the
+// thinking at a number of tokens for each question (thinking_budget_tokens),
+// which gives the in-between levels. gpt-oss always thinks a little and takes
+// three named levels instead. Deep thinking is capped too: a small model left
+// to think freely went on for over 3,000 tokens without answering in a test.
+export const THINK_BUDGET = { low: 512, medium: 1536, high: 4096 };
+const ANSWER_TOKENS = 1200;
+
+// The choices for the Effort list, for one installed model's catalog entry.
+export function effortChoices(entry) {
+  const e = entry || {};
+  if (e.reasoning_levels) {
+    return [["low", "think a little"], ["medium", "think more"], ["high", "think deeply"]];
+  }
+  if (e.thinking === false) return [["", "no thinking"]];
+  return [["", "no thinking"], ["low", "think a little"], ["medium", "think more"], ["high", "think deeply"]];
+}
+
+// A saved effort that a model does not offer becomes its nearest choice.
+export function nearestEffort(entry, value) {
+  const offered = effortChoices(entry).map((c) => c[0]);
+  const v = String(value || "").toLowerCase();
+  if (offered.includes(v)) return v;
+  if (["xhigh", "max"].includes(v) && offered.includes("high")) return "high";
+  return offered[0];
+}
+
+// What to add to the request for that effort, and room for the answer.
+export function thinkingPlan(entry, effort) {
+  const e = entry || {};
+  const level = nearestEffort(e, effort);
+  if (e.reasoning_levels) {
+    const think = { low: 800, medium: 2400, high: 6000 }[level] || 800;
+    return { fields: { reasoning_effort: level || "low" }, max_tokens: ANSWER_TOKENS + think, level };
+  }
+  if (!e.thinking_switch) return { fields: {}, max_tokens: ANSWER_TOKENS, level };
+  if (!level) return { fields: { chat_template_kwargs: { enable_thinking: false } }, max_tokens: ANSWER_TOKENS, level };
+  const budget = THINK_BUDGET[level];
+  return {
+    fields: { chat_template_kwargs: { enable_thinking: true }, thinking_budget_tokens: budget },
+    max_tokens: ANSWER_TOKENS + budget,
+    level,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Reads: what Yuzal reads of the page
+// ---------------------------------------------------------------------------
+//   auto  the page's text; OCR as well when the page has almost no text of
+//         its own (a scanned document, a picture of text); and a screenshot
+//         for a model that sees pictures when the person asks how something
+//         looks
+//   text  the page's text only
+//   ocr   the words Windows reads off a screenshot of the visible page, with
+//         the page's buttons and links so Yuzal can still act
+//   both  the page's text and the OCR text
+export const READS = [
+  ["auto", "auto"],
+  ["text", "page text"],
+  ["ocr", "OCR"],
+  ["both", "text + OCR"],
+];
+const SHORT_PAGE_CHARS = 200;
+
+export function normalReads(value) {
+  return READS.some((r) => r[0] === value) ? value : "auto";
+}
+
+// Whether to run OCR this turn, for a reads choice and the page's own text.
+export function wantsOcr(reads, pageState) {
+  const r = normalReads(reads);
+  if (r === "ocr" || r === "both") return true;
+  if (r === "text") return false;
+  return String((pageState && pageState.text) || "").trim().length < SHORT_PAGE_CHARS;
+}
+
+// Text in a screenshot, read by Windows (through the helper). {ok, text, ms}
+// or {ok:false, error}.
+export async function ocr(b64) {
+  if (!b64) return { ok: false, error: "no screenshot" };
+  return helper("ocr", { image: b64 });
+}
+
 // The settings to start a model with: what the person chose for it, else
 // what was suggested for it, else safe defaults.
 export async function settingsFor(id) {
@@ -215,8 +301,27 @@ async function shrink(b64, maxW = 1280, maxH = 1600) {
   }
 }
 
+// The page part of the question, for a reads choice: the page's own text,
+// the OCR text, or both. With OCR alone, the page's prose is left out, but
+// its buttons, links and fields stay, so Yuzal can still act on it.
+export function pageForModel(pageState, reads, ocrText, caps) {
+  const r = normalReads(reads);
+  const ps = pageState || {};
+  const ocrPart = String(ocrText || "").trim();
+  const ownText = r === "ocr" ? pageText({ ...ps, text: "", headings: [] }) : pageText(ps);
+  let page = ownText;
+  if (page.length > caps.page) page = page.slice(0, caps.page) + "\n…(page snapshot trimmed for speed)";
+  if (ocrPart && r !== "text") {
+    let o = ocrPart;
+    if (o.length > caps.ocr) o = o.slice(0, caps.ocr) + "\n…(OCR text trimmed for speed)";
+    page += "\n\nTEXT ON SCREEN, read from a screenshot by OCR (it may have small mistakes):\n" + o;
+  }
+  return page;
+}
+
 // opts: {text, pageState, lastResults, pageChange, history, replyIn,
-//        screenshotB64, effort, attachments, model (catalog entry or info)}
+//        screenshotB64, effort, attachments, reads, ocrText,
+//        model (catalog entry or info)}
 export async function decide(opts, onStatus) {
   const replyIn = LANG_FULL[opts.replyIn] ? opts.replyIn : "en";
   const id = opts.modelId;
@@ -236,13 +341,14 @@ export async function decide(opts, onStatus) {
     "For Persian use the Persian alphabet. Reply with ONLY the JSON object, no <think> text. ***";
   if (opts.memory) system += "\n\n" + opts.memory;
 
-  let page = pageText(opts.pageState || {});
   // On a processor, reading is the slow half of a turn (measured: about 40
   // tokens a second for a 4B model, against 600 or more on a graphics card),
   // so the page is cut shorter there.
   const onCpu = s.engine === "cpu";
-  const cap = onCpu ? 1800 : sees ? 2500 : 3500;
-  if (page.length > cap) page = page.slice(0, cap) + "\n…(page snapshot trimmed for speed)";
+  const page = pageForModel(opts.pageState, opts.reads, opts.ocrText, {
+    page: onCpu ? 1800 : sees ? 2500 : 3500,
+    ocr: onCpu ? 1500 : 3000,
+  });
   const parts = ["USER MESSAGE:", opts.text, "", "=".repeat(40), "CURRENT PAGE:", page];
   if (opts.pageChange) parts.push("", "=".repeat(40), opts.pageChange);
   if (opts.lastResults && opts.lastResults.length) {
@@ -274,12 +380,10 @@ export async function decide(opts, onStatus) {
     ? { role: "user", content: [{ type: "text", text: userText }, { type: "image_url", image_url: { url: image.url } }] }
     : { role: "user", content: userText });
 
-  // Thinking: off unless asked for under Effort. It is the largest single
-  // cost of a local turn, and the answer does not include it.
-  const think = ["medium", "high", "xhigh", "max"].includes(String(opts.effort || "").toLowerCase());
-  const body = { messages, temperature: 0.3, max_tokens: think ? 2400 : 1200 };
-  if (entry.reasoning_levels) body.reasoning_effort = think ? "high" : "low";
-  else if (entry.thinking_switch) body.chat_template_kwargs = { enable_thinking: think };
+  // Thinking: off unless asked for under Effort, and capped by its level. It
+  // is the largest single cost of a local turn, and the answer leaves it out.
+  const plan = thinkingPlan(entry, opts.effort);
+  const body = { messages, temperature: 0.3, max_tokens: plan.max_tokens, ...plan.fields };
 
   if (onStatus) onStatus("thinking (on this PC)…");
   let content = "";

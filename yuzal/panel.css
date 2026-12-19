@@ -613,8 +613,16 @@ body { font-size: 1rem; }
    157px, which silently clipped 13 of 16 models. A select gives no hint
    that it has cut something off. */
 #enginebar .erow[for="engine"] { flex: 1 1 100%; }
-#enginebar .erow[for="effort"] { flex: 0 1 92px; }
+#enginebar .erow[for="effort"] { flex: 0 1 112px; }
+#enginebar #reads-wrap { flex: 0 1 112px; }
 #enginebar #ro-wrap { flex: 0 0 auto; }
+/* Reads: the eye sits inside the row, before its list. */
+/* (.eval.reads-val: it must outrank #enginebar .eval below.) */
+#enginebar .eval.reads-val { padding-bottom: 0; gap: 3px; align-items: flex-end; }
+#enginebar .reads-val .eye { width: 15px; height: 15px; flex: 0 0 auto; align-self: center; color: var(--dirt-soft); opacity: .7; }
+#enginebar .reads-val select { flex: 1 1 auto; }
+/* With OCR or text + OCR chosen, the eye is lit. */
+#reads-wrap.ocr-on .eye { color: var(--dirt-user); opacity: 1; }
 #enginebar .elab {
   font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
   color: var(--dirt-soft); opacity: .85;

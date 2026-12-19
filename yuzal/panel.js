@@ -497,7 +497,7 @@ async function loadLocalModels(selectId) {
     els.engine.value = `tizcat-local|fast|${have.id}`;
     _lastEngineValue = els.engine.value;
     if (have.id !== p.model) await localai.savePrefs({ model: have.id });
-    localEffort = p.effort || "";
+    localEffort = localEffortFor(p, have.id);
     syncEffort(localEffort);
     warmLocalModel(have.id, have.name || have.id);
   } else {
@@ -748,9 +748,11 @@ async function loadEngines(refresh) {
   syncEffort(settings.effort || "");
 }
 
-// ---- Effort: how hard the model thinks before answering ----
-// Claude takes five named levels. A local model has one dial: anything above
-// "low" turns thinking on. The list is rebuilt whenever the engine changes.
+// ---- Effort: how long the model thinks before answering ----
+// Claude takes five named levels. A model on this PC takes the levels its
+// catalog entry allows (localai.effortChoices): Qwen3.5 and Gemma 4 from no
+// thinking to thinking deeply, gpt-oss three levels of thinking. The list is
+// rebuilt whenever the model changes.
 const EFFORT_CHOICES = {
   claude: [
     ["", "default"], ["low", "low"], ["medium", "medium"],
@@ -760,49 +762,130 @@ const EFFORT_CHOICES = {
     ["", "fast, no thinking"],
     ["high", "thorough, with thinking"],
   ],
-  "tizcat-local": [
-    ["", "fast, no thinking"],
-    ["high", "thorough, with thinking"],
-  ],
 };
+
+function localEffortTitle(level, entry) {
+  if (entry && entry.reasoning_levels) {
+    return {
+      low: "This model always thinks a little before it answers: this is its quickest level.",
+      medium: "Thinks more before answering: slower, better at harder questions.",
+      high: "Thinks deeply before answering: the slowest, for hard questions and math.",
+    }[level] || "";
+  }
+  return {
+    "": "No thinking: the quickest answers.",
+    low: "Thinks a little first (up to about 400 words): a bit slower, a bit better at harder questions.",
+    medium: "Thinks more first (up to about 1,100 words): slower, better reasoning.",
+    high: "Thinks deeply first (up to about 3,000 words): the slowest, for hard questions and math.",
+  }[level] || "";
+}
+
+// While LOCAL_ONLY the model on this PC is the only engine, also before one
+// is installed (the list then shows the usual levels).
+function effortIsLocal(engine) {
+  return engine === "tizcat-local" || (LOCAL_ONLY && engine !== "local-ai");
+}
 
 function syncEffort(desired) {
   const { engine } = currentEngineMode();
   const sel = els.effort;
   if (!sel) return;
-  const choices = EFFORT_CHOICES[engine] || EFFORT_CHOICES.claude;
   const before = desired !== undefined ? desired : sel.value;
-  const offered = choices.map((c) => c[0]);
-  const keep = offered.includes(before)
-    ? before
-    : before && before !== "low" && offered.includes("high") ? "high" : "";
+  const local = effortIsLocal(engine);
+  const entry = local ? currentModelEntry() : null;
+  let choices, keep;
+  if (local) {
+    choices = localai.effortChoices(entry);
+    keep = localai.nearestEffort(entry, before);
+  } else {
+    choices = EFFORT_CHOICES[engine] || EFFORT_CHOICES.claude;
+    const offered = choices.map((c) => c[0]);
+    keep = offered.includes(before)
+      ? before
+      : before && before !== "low" && offered.includes("high") ? "high" : "";
+  }
 
   sel.innerHTML = "";
   for (const [value, label] of choices) {
     const o = document.createElement("option");
     o.value = value; o.textContent = label;
+    if (local) o.title = localEffortTitle(value, entry);
     sel.appendChild(o);
   }
   sel.value = keep;
-  sel.title = engine !== "claude"
-    ? (keep === "high"
-        ? "Thinking on: slower, better reasoning"
-        : "Thinking off: two to three times quicker on this machine")
-    : !keep
-      ? "Each model's own default"
-      : `Claude runs at ${keep} effort`;
+  sel.title = local
+    ? localEffortTitle(keep, entry)
+    : engine !== "claude"
+      ? (keep === "high"
+          ? "Thinking on: slower, better reasoning"
+          : "Thinking off: two to three times quicker on this machine")
+      : !keep
+        ? "Each model's own default"
+        : `Claude runs at ${keep} effort`;
+  const readsWrap = $("#reads-wrap");
+  if (readsWrap) readsWrap.classList.toggle("hidden", !local);
   if (keep !== before && desired === undefined) saveEffort(keep);
 }
 
-// A model on this PC keeps its own effort, apart from the cloud models': the
-// saved cloud setting (often "max") would switch a small model's thinking on,
-// and one of them thought for over two minutes in a test.
+// A model on this PC keeps its own effort, apart from the cloud models' and
+// from the other local models': the saved cloud setting (often "max") would
+// switch a small model's thinking on, and one of them thought for over two
+// minutes in a test. Saved under localAi.effortBy, by model.
 let localEffort = "";
+function localEffortFor(p, id) {
+  const by = (p && p.effortBy) || {};
+  return id && id in by ? by[id] : (p && p.effort) || "";
+}
 function saveEffort(value) {
-  if (LOCAL_ONLY) { localEffort = value; localai.savePrefs({ effort: value }); }
-  else saveSettings({ effort: value });
+  if (LOCAL_ONLY) {
+    localEffort = value;
+    const { model } = currentEngineMode();
+    localai.prefs().then((p) => localai.savePrefs({
+      effort: value,
+      effortBy: { ...(p.effortBy || {}), ...(model ? { [model]: value } : {}) },
+    }));
+  } else saveSettings({ effort: value });
 }
 if (els.effort) els.effort.onchange = () => { saveEffort(els.effort.value); syncEffort(els.effort.value); };
+
+// ---- Reads: what Yuzal reads of the page (the eye) ----
+const READS_TITLES = {
+  auto: "Auto: the page's text, plus OCR when a page has almost no text of its own (a scan or a "
+    + "picture of text), and a screenshot for a model that sees pictures when you ask how something looks.",
+  text: "Page text: only the text in the page itself. The quickest.",
+  ocr: "OCR: the words Windows reads off a screenshot of what is on screen, for scans, pictures of "
+    + "text and pages that hide their text. Buttons and links are still read, so Yuzal can act.",
+  both: "Text + OCR: the page's text and the words read off the screen. The most complete, a little slower.",
+};
+let localReads = "auto";
+function syncReads(value) {
+  const sel = $("#reads");
+  if (!sel) return;
+  localReads = localai.normalReads(value);
+  if (sel.options.length !== localai.READS.length) {
+    sel.innerHTML = "";
+    for (const [v, label] of localai.READS) {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = label; o.title = READS_TITLES[v];
+      sel.appendChild(o);
+    }
+  }
+  sel.value = localReads;
+  sel.title = READS_TITLES[localReads];
+  const wrap = $("#reads-wrap");
+  if (wrap) {
+    wrap.title = READS_TITLES[localReads];
+    wrap.classList.toggle("ocr-on", localReads === "ocr" || localReads === "both");
+  }
+}
+if ($("#reads")) {
+  $("#reads").onchange = () => {
+    syncReads($("#reads").value);
+    localai.savePrefs({ reads: localReads });
+  };
+}
+syncReads("auto");
+localai.prefs().then((p) => syncReads(p.reads)).catch(() => {});
 if (els.readonly) {
   els.readonly.onchange = () => {
     saveSettings({ read_only: els.readonly.checked });
@@ -831,8 +914,9 @@ els.engine.onchange = async () => {
     const { model } = currentEngineMode();
     _lastEngineValue = els.engine.value;
     const m = localModels.find((x) => x.id === model);
-    await localai.savePrefs({ model });
-    syncEffort();
+    const p = await localai.savePrefs({ model });
+    localEffort = localEffortFor(p, model);
+    syncEffort(localEffort);
     addNoteBubble(`Model: ${(m && m.name) || model}, on this PC.`);
     warmLocalModel(model, (m && m.name) || model);
     return;
@@ -913,6 +997,7 @@ async function send(opts = {}) {
       model_entry: engine === "tizcat-local" ? currentModelEntry() : null,
       attachments: attachedFiles,
       effort: els.effort ? els.effort.value : "",
+      reads: localReads,
       read_only: !!(els.readonly && els.readonly.checked),
       no_submit: settings.no_submit !== false,
       max_steps: maxSteps,
@@ -1031,6 +1116,7 @@ async function runOneTask(instruction) {
       engine, mode, model,
       model_entry: engine === "tizcat-local" ? currentModelEntry() : null,
       effort: els.effort ? els.effort.value : "",
+      reads: localReads,
       read_only: !!(els.readonly && els.readonly.checked),
       no_submit: settings.no_submit !== false,
       max_steps: maxSteps,

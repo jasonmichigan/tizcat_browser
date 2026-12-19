@@ -54,8 +54,14 @@ async function load() {
   }
   const s = settings;
   applyLook(s);
-  // A model on this PC keeps its own effort (thinking off unless chosen).
-  q("#s-effort").value = LOCAL_ONLY ? ((await localai.prefs()).effort || "") : s.effort || "";
+  // A model on this PC keeps its own effort (thinking off unless chosen); it
+  // is filled in with the model list (loadLocalModels).
+  if (!LOCAL_ONLY) {
+    q("#s-effort").value = s.effort || "";
+    // Reads is for a model on this PC.
+    q("#s-reads-row").classList.add("hidden");
+    q("#s-reads-hint").classList.add("hidden");
+  }
   q("#s-maxsteps").value = s.max_steps || 6;
   q("#s-readonly").checked = !!s.read_only;
   q("#s-nosubmit").checked = s.no_submit !== false;
@@ -84,6 +90,25 @@ async function load() {
 
 let helperUp = false;
 
+// Each installed model's catalog entry, and the effort saved for each.
+let localEntries = {};
+let localEffortBy = {};
+let shownEffortModel = "";
+
+function effortOf(p, id) {
+  const by = (p && p.effortBy) || {};
+  return id in by ? by[id] : (p && p.effort) || "";
+}
+
+function fillLocalEffort(id, value) {
+  const entry = localEntries[id] || null;
+  const sel = q("#s-effort");
+  sel.innerHTML = localai.effortChoices(entry)
+    .map(([v, label]) => `<option value="${v}">${escapeHtml(label)}</option>`).join("");
+  sel.value = localai.nearestEffort(entry, value);
+  shownEffortModel = id;
+}
+
 // The models on this PC, and the settings each one starts with.
 async function loadLocalModels() {
   const eng = q("#s-engine");
@@ -102,6 +127,18 @@ async function loadLocalModels() {
     eng.appendChild(o);
   }
   eng.value = models.some((m) => m.id === p.model) ? p.model : (models[0] ? models[0].id : "");
+  // Effort and Reads: each model's own effort levels (gpt-oss's differ from
+  // Qwen's and Gemma's), and one Reads choice for all.
+  localEntries = Object.fromEntries(models.map((m) => [m.id, m.entry || {}]));
+  localEffortBy = { ...(p.effortBy || {}) };
+  fillLocalEffort(eng.value, effortOf(p, eng.value));
+  eng.onchange = () => {
+    localEffortBy[shownEffortModel] = q("#s-effort").value;
+    fillLocalEffort(eng.value, eng.value in localEffortBy ? localEffortBy[eng.value] : "");
+  };
+  const reads = q("#s-reads");
+  reads.innerHTML = localai.READS.map(([v, label]) => `<option value="${v}">${escapeHtml(label)}</option>`).join("");
+  reads.value = localai.normalReads(p.reads);
   const box = q("#s-local-settings");
   box.innerHTML = "";
   for (const m of models) {
@@ -325,7 +362,14 @@ q("#s-done").onclick = async () => {
       perModel[row.dataset.id] = { ...(perModel[row.dataset.id] || {}),
         ctx: Number(row.querySelector(".lm-ctx").value), gpu: row.querySelector(".lm-gpu").checked ? "auto" : "off" };
     }
-    await localai.savePrefs({ settings: perModel, model: q("#s-engine").value || p.model || "", effort: q("#s-effort").value });
+    const model = q("#s-engine").value || p.model || "";
+    const effortBy = { ...(p.effortBy || {}), ...localEffortBy };
+    if (shownEffortModel) effortBy[shownEffortModel] = q("#s-effort").value;
+    await localai.savePrefs({
+      settings: perModel, model, effortBy,
+      effort: model in effortBy ? effortBy[model] : q("#s-effort").value,
+      reads: localai.normalReads(q("#s-reads").value),
+    });
   }
   const patch = {
     default_engine: LOCAL_ONLY ? (q("#s-engine").value ? `tizcat-local|fast|${q("#s-engine").value}` : "") : q("#s-engine").value,

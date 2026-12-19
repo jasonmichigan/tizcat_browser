@@ -45,7 +45,8 @@ function show(...content) {
   const head = h("div", { class: "setup-head" },
     h("span", { class: "setup-title" }, "Local AI"),
     state.installed.length ? h("button", { class: "setup-x", title: "Back to the chat", onclick: close }, "✕") : null);
-  box.append(head, ...content);
+  // A missing note is passed as null: append() would print it as "null".
+  box.append(head, ...content.filter((c) => c != null && c !== false));
 }
 
 async function refreshInstalled() {

@@ -143,3 +143,71 @@ test("the page reaches the model as the other engines saw it", () => {
   assert.match(t, /\[0\] link {2}"More information\.\.\." {2}@\(320,240\)/);
   assert.equal(page.pageText(null), "(no page snapshot)");
 });
+
+test("Effort offers each model the levels it really has", () => {
+  const qwen = model("qwen3.5-9b"), gemma = model("gemma-4-12b"), oss = model("gpt-oss-20b");
+  const values = (m) => localai.effortChoices(m).map((c) => c[0]);
+  assert.deepEqual(values(qwen), ["", "low", "medium", "high"]);
+  assert.deepEqual(values(gemma), ["", "low", "medium", "high"]);
+  // gpt-oss always thinks a little: no "no thinking" level.
+  assert.deepEqual(values(oss), ["low", "medium", "high"]);
+  // Before a model is installed, the usual four.
+  assert.deepEqual(values(null), ["", "low", "medium", "high"]);
+  // An old saved value lands on the nearest level a model has.
+  assert.equal(localai.nearestEffort(qwen, "max"), "high");
+  assert.equal(localai.nearestEffort(oss, ""), "low");
+  assert.equal(localai.nearestEffort(qwen, "nonsense"), "");
+});
+
+test("each Effort level reaches the engine as a thinking switch, a cap, or a named level", () => {
+  const qwen = model("qwen3.5-9b"), oss = model("gpt-oss-20b");
+  const off = localai.thinkingPlan(qwen, "");
+  assert.deepEqual(off.fields, { chat_template_kwargs: { enable_thinking: false } });
+  let last = 0;
+  for (const level of ["low", "medium", "high"]) {
+    const p = localai.thinkingPlan(qwen, level);
+    assert.equal(p.fields.chat_template_kwargs.enable_thinking, true);
+    assert.equal(p.fields.thinking_budget_tokens, localai.THINK_BUDGET[level]);
+    assert.ok(p.fields.thinking_budget_tokens > last, level);
+    // Room for the answer after the thinking.
+    assert.ok(p.max_tokens >= p.fields.thinking_budget_tokens + 1000, level);
+    last = p.fields.thinking_budget_tokens;
+  }
+  for (const level of ["low", "medium", "high"]) {
+    assert.deepEqual(localai.thinkingPlan(oss, level).fields, { reasoning_effort: level });
+  }
+  assert.deepEqual(localai.thinkingPlan(oss, "").fields, { reasoning_effort: "low" });
+});
+
+test("Reads decides when OCR runs and what the model is given", () => {
+  const ps = { url: "https://example.com/", title: "Example", text: "Example Domain. This domain is for use in examples. ".repeat(6),
+    headings: [{ tag: "h1", text: "Example Domain" }],
+    elements: [{ index: 0, role: "link", name: "More information...", x: 320, y: 240 }] };
+  const scan = { ...ps, text: "", headings: [] };
+  assert.equal(localai.wantsOcr("text", scan), false);
+  assert.equal(localai.wantsOcr("ocr", ps), true);
+  assert.equal(localai.wantsOcr("both", ps), true);
+  // Auto: OCR only when the page has almost no text of its own.
+  assert.equal(localai.wantsOcr("auto", ps), false);
+  assert.equal(localai.wantsOcr("auto", scan), true);
+  assert.equal(localai.normalReads("bogus"), "auto");
+
+  const caps = { page: 3500, ocr: 3000 };
+  const ocrText = "INVOICE 2026-117\nTotal due: $48.20";
+  const text = localai.pageForModel(ps, "text", ocrText, caps);
+  assert.match(text, /This domain is for use in examples/);
+  assert.doesNotMatch(text, /INVOICE/);
+  const ocr = localai.pageForModel(ps, "ocr", ocrText, caps);
+  assert.doesNotMatch(ocr, /This domain is for use in examples/);
+  assert.match(ocr, /TEXT ON SCREEN, read from a screenshot by OCR/);
+  assert.match(ocr, /Total due: \$48\.20/);
+  // The buttons and links stay, so Yuzal can still act.
+  assert.match(ocr, /\[0\] link {2}"More information\.\.\."/);
+  const both = localai.pageForModel(ps, "both", ocrText, caps);
+  assert.match(both, /This domain is for use in examples/);
+  assert.match(both, /INVOICE 2026-117/);
+  // Long OCR text is cut to its cap.
+  const long = localai.pageForModel(ps, "ocr", "x".repeat(9000), { page: 3500, ocr: 1500 });
+  assert.match(long, /OCR text trimmed for speed/);
+  assert.ok(long.length < 3500 + 1500 + 300);
+});

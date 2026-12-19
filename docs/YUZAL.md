@@ -34,6 +34,19 @@ catalog there decides which versions.
 - **Model** in her header lists the installed models, and "Add, change or
   remove models" reopens the setup. Ai settings has each model's settings
   (context size, graphics card on or off).
+- **Effort** offers each model the levels it has (`localai.effortChoices`):
+  Qwen3.5 and Gemma 4 have no thinking, think a little, think more and think
+  deeply, which turn thinking on with a cap of 512, 1,536 and 4,096 tokens
+  for each question (the engine's `thinking_budget_tokens`); gpt-oss always
+  thinks a little and takes low, medium and high (`reasoning_effort`). Each
+  model keeps its own level (`localAi.effortBy`).
+- **Reads** (the eye) says what Yuzal reads of the page: *page text*, *OCR*
+  (the words Windows' own text recognition reads off a screenshot, through
+  the helper's `ocr` request; the page's buttons and links are still sent so
+  she can act), *text + OCR*, or *auto* (the page's text, OCR as well when a
+  page has under 200 characters of its own text, and a screenshot for a model
+  that sees pictures when the question is about how something looks). OCR
+  works with every model, offline, in about a quarter of a second.
 - The work is done by TizCat's **Local AI helper** (`tizcat\localai`, a small
   Windows program Chromium starts for Yuzal through native messaging) and by
   `lib\localai.js`, which talks to the engine (llama.cpp) directly. The
@@ -66,7 +79,7 @@ catalog there decides which versions.
 |---|---|---|
 | `manifest.json` | The extension. Its `key` fixes the ID: `djfdkjchianaecdfdcafangjiggdlhon` | |
 | `sw.js` | Toolbar button and Alt+L open the panel; the right-click entries | `pagemenu.js` (the Ask Yuzal items) |
-| `panel.html`, `panel.css`, `panel.js` | The side panel: chat, engine, effort, read-only, voice, files, task lists, schedules, chat history | the Yuzal half of `renderer/index.html`, `ui.css`, `ui.js` |
+| `panel.html`, `panel.css`, `panel.js` | The side panel: chat, engine, effort, reads (OCR), read-only, voice, files, task lists, schedules, chat history | the Yuzal half of `renderer/index.html`, `ui.css`, `ui.js` |
 | `settings.html`, `settings.css`, `settings.js` | Ai settings: AI, Voice, Memory | `openSettings("ai")` in `ui.js` |
 | `mic.html`, `mic.js` | Asks for the microphone once (see below) | |
 | `lib/agent.js` | The loop: read the page, ask the backend, act, repeat | `main/agent.js` |

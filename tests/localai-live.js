@@ -59,7 +59,16 @@ function servePage() {
       res.end(`<title>Lighthouse museum</title><h1>The Lighthouse Museum</h1>
         <p>The Lighthouse Museum shows the history of lighthouses on the Atlantic coast. It is open from
         Tuesday to Sunday, ten in the morning to five in the afternoon. Tickets cost twelve dollars.</p>
-        <a href="/visit">Plan your visit</a>`);
+        <a href="/visit">Plan your visit</a>
+        <canvas id="sign" width="520" height="70"></canvas>
+        <script>
+          // The ferry sign is a picture: its words are not in the page's text,
+          // so only OCR can read them.
+          const c = document.getElementById("sign").getContext("2d");
+          c.fillStyle = "#fff"; c.fillRect(0, 0, 520, 70);
+          c.fillStyle = "#000"; c.font = "bold 30px Arial";
+          c.fillText("Harbor ferry departs at 7:15", 12, 46);
+        </script>`);
     }).listen(0, "127.0.0.1", () => resolve({ port: s.address().port, close: () => { s.close(); s.closeAllConnections(); } }));
   });
 }
@@ -168,10 +177,18 @@ const ok = (name, cond, saw) => { out[name] = { pass: !!cond, saw }; if (!cond) 
       return { model: best && best.firstChild.textContent, pc: pc && pc.textContent }; })()`), 30000);
     ok("the PC was checked and a model suggested", suggested && suggested.model, suggested);
     ok("the PC line names its memory and graphics", suggested && /GB memory/.test(suggested.pc || ""), suggested && suggested.pc);
-    const tabsAfter = await probe.ev("chrome.tabs.query({}).then(ts => ts.length)");
+    // Yuzal asks tizcat.com first whether the page is there, over the
+    // internet, so the tab comes a moment after the suggestion.
     const explainerUp = await fetch("https://www.tizcat.com/local-ai", { method: "HEAD" }).then((r) => r.ok).catch(() => false);
-    ok("the explainer page opens once if it exists, and only then", explainerUp ? tabsAfter === tabsBefore + 1 : tabsAfter === tabsBefore,
-      { explainerUp, tabsBefore, tabsAfter });
+    const tabCount = () => probe.ev("chrome.tabs.query({}).then(ts => ts.length)");
+    if (explainerUp) await until(async () => (await tabCount()) > tabsBefore, 15000);
+    else await sleep(3000);
+    const tabsAfter = await tabCount();
+    const explainerUrl = await probe.ev(`chrome.tabs.query({}).then(ts => (ts.find(t => /tizcat\\.com\\/local-ai/.test(t.pendingUrl || t.url || '')) || {}).pendingUrl
+      || (ts.find(t => /tizcat\\.com\\/local-ai/.test(t.url || '')) || {}).url || '')`);
+    ok("the explainer page opens once if it exists, and only then", explainerUp
+      ? tabsAfter === tabsBefore + 1 && /tizcat\.com\/local-ai#[a-z0-9.-]+$/.test(explainerUrl)
+      : tabsAfter === tabsBefore, { explainerUp, tabsBefore, tabsAfter, explainerUrl });
 
     // 3. Install the smallest model: download, check, join, start.
     await panel.ev(`(() => { const d = document.querySelector('#setup details.setup-more'); if (d) d.open = true; return true; })()`);
@@ -204,6 +221,35 @@ const ok = (name, cond, saw) => { out[name] = { pass: !!cond, saw }; if (!cond) 
       return b.length > ${before} ? b[b.length - 1].textContent : null; })()`), 120000, 500);
     ok("it answers about the page from this PC", answer && answer.length > 10 && !/could not start|stopped answering/.test(answer), answer);
     ok("the answer is about the page", answer && /lighthouse|museum/i.test(answer), answer);
+
+    // 4b. Effort offers this model its four levels, and Reads its four choices.
+    const effortValues = await panel.ev(`[...document.querySelectorAll('#effort option')].map(o => o.value).join(',')`);
+    ok("Effort offers no thinking and three thinking levels", effortValues === ",low,medium,high", effortValues);
+    const readsValues = await panel.ev(`[...document.querySelectorAll('#reads option')].map(o => o.value).join(',')`);
+    ok("Reads offers auto, page text, OCR and both, with its eye", readsValues === "auto,text,ocr,both"
+      && await panel.ev(`!!document.querySelector('#reads-wrap svg.eye') && !document.querySelector('#reads-wrap').classList.contains('hidden')`), readsValues);
+
+    // 4c. OCR reads words that are only in a picture.
+    await panel.ev(`(() => { const r = document.querySelector('#reads'); r.value = 'ocr'; r.onchange(); return true; })()`);
+    const eyeLit = await panel.ev(`document.querySelector('#reads-wrap').classList.contains('ocr-on')`);
+    const beforeOcr = await panel.ev(`document.querySelectorAll('#chat .bubble.assistant').length`);
+    await panel.ev(`(() => { const i = document.querySelector('#input'); i.value = 'What time does the harbor ferry depart? Answer with the time.'; document.querySelector('#btn-send').click(); return true; })()`);
+    const ocrAnswer = await until(() => panel.ev(`(() => { const b = document.querySelectorAll('#chat .bubble.assistant');
+      return b.length > ${beforeOcr} ? b[b.length - 1].textContent : null; })()`), 120000, 500);
+    ok("with OCR chosen, the eye is lit", eyeLit, eyeLit);
+    ok("OCR reads the time that is only in a picture", ocrAnswer && /7[:.]15/.test(ocrAnswer), ocrAnswer);
+    await panel.ev(`(() => { const r = document.querySelector('#reads'); r.value = 'auto'; r.onchange(); return true; })()`);
+
+    // 4d. "Think a little": the model thinks within its cap, then answers.
+    await panel.ev(`(() => { const e = document.querySelector('#effort'); e.value = 'low'; e.onchange(); return true; })()`);
+    const beforeThink = await panel.ev(`document.querySelectorAll('#chat .bubble.assistant').length`);
+    const tThink = Date.now();
+    await panel.ev(`(() => { const i = document.querySelector('#input'); i.value = 'How much does a ticket to the museum cost? One sentence.'; document.querySelector('#btn-send').click(); return true; })()`);
+    const thinkAnswer = await until(() => panel.ev(`(() => { const b = document.querySelectorAll('#chat .bubble.assistant');
+      return b.length > ${beforeThink} ? b[b.length - 1].textContent : null; })()`), 180000, 500);
+    ok("with 'think a little', it thinks and still answers", thinkAnswer && /twelve|12/i.test(thinkAnswer),
+      { answer: thinkAnswer, seconds: Math.round((Date.now() - tThink) / 1000) });
+    await panel.ev(`(() => { const e = document.querySelector('#effort'); e.value = ''; e.onchange(); return true; })()`);
 
     // 5. The form for typing the details in gives a suggestion too (reopened
     //    from the model list, as a person would).
