@@ -131,7 +131,7 @@ def architecture():
     box(ax, 0.03, 0.44, 0.18, 0.18, "Yuzal", ["AI agent in the", "side panel"], fill=GOLD_SOFT, edge=GOLD, title_color="#8a5d0f")
     box(ax, 0.25, 0.44, 0.18, 0.18, "TizCat Services", ["New Tab, Rewards,", "notification ads"], fill=GOLD_SOFT, edge=GOLD, title_color="#8a5d0f", size=9)
     box(ax, 0.03, 0.22, 0.18, 0.18, "Passwords", ["encrypted locally;", "the AI never sees them"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
-    box(ax, 0.25, 0.22, 0.18, 0.18, "Local AI engine", ["Ollama models,", "free and private"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL, size=9)
+    box(ax, 0.25, 0.22, 0.18, 0.18, "Local AI model", ["open models,", "free and private"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL, size=9)
     ax.text(0.23, 0.09, "Modules update with a restart, no rebuild", ha="center", fontsize=7.8, color=INK2, style="italic")
     # Cloud column
     ax.add_patch(FancyBboxPatch((0.56, 0.03), 0.44, 0.88, boxstyle="round,pad=0.01,rounding_size=0.02",
@@ -154,34 +154,34 @@ def architecture():
 
 
 # ---------------------------------------------------------------------------
-# 2. What stays on the laptop
+# 2. What stays on the PC
 
 def privacy():
     fig, ax = canvas(7.4, 4.3)
-    ax.text(0.0, 1.02, "Yuzal: what stays on your laptop", fontsize=13, fontweight="bold", color=INK)
-    ax.text(0.0, 0.975, "Passwords never reach the AI or any server. With the local engine, nothing about the page leaves either.",
+    ax.text(0.0, 1.02, "Yuzal: what stays on your PC", fontsize=13, fontweight="bold", color=INK)
+    ax.text(0.0, 0.975, "Passwords never reach the AI or any server. Yuzal's AI model runs here too, so the page and your words stay.",
             fontsize=8.5, color=INK2)
     ax.add_patch(FancyBboxPatch((0.0, 0.05), 0.62, 0.86, boxstyle="round,pad=0.01,rounding_size=0.02",
                                 lw=1.6, ec=LOCAL, fc="#f3faf6"))
-    ax.text(0.31, 0.875, "Your laptop", ha="center", fontsize=11, fontweight="bold", color=LOCAL)
+    ax.text(0.31, 0.875, "Your PC", ha="center", fontsize=11, fontweight="bold", color=LOCAL)
     box(ax, 0.03, 0.62, 0.26, 0.2, "Saved passwords", ["TizCat's password manager,", "encrypted for your Windows", "account"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
-    box(ax, 0.33, 0.62, 0.26, 0.2, "AI keys and settings", ["kept on this computer,", "sent only to the AI", "company you picked"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
-    box(ax, 0.03, 0.33, 0.26, 0.22, "Local AI engine", ["Ollama, e.g. qwen3:8b:", "the page and your words", "stay here"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
+    box(ax, 0.33, 0.62, 0.26, 0.2, "Your PC check", ["memory, processor, graphics:", "read only with your yes,", "sent nowhere"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
+    box(ax, 0.03, 0.33, 0.26, 0.22, "Local AI model", ["Qwen, Gemma or gpt-oss:", "the page and your words", "stay here"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
     box(ax, 0.33, 0.33, 0.26, 0.22, "Yuzal's agent", ["reads the page, plans,", "acts; read-only and", "never-submit gates"], fill=GOLD_SOFT, edge=GOLD, title_color="#8a5d0f")
     box(ax, 0.03, 0.08, 0.56, 0.17, "You", ["approve every login (you pick the saved account) and every", "payment or form submission; the browser fills, Yuzal does not"],
         fill="#ffffff", edge=INK2, title_color=INK)
     arrow(ax, (0.29, 0.44), (0.33, 0.44), color=LOCAL, style="<|-|>")
     arrow(ax, (0.46, 0.33), (0.46, 0.25), color=INK2, style="<|-|>")
-    # The optional cloud lane
+    # Where the model comes from: files in, nothing out.
     ax.add_patch(FancyBboxPatch((0.68, 0.33), 0.32, 0.49, boxstyle="round,pad=0.01,rounding_size=0.02",
-                                lw=1.4, ec=ORANGE, fc="#fdf1ec", linestyle="--"))
-    ax.text(0.84, 0.79, "Only if you choose", ha="center", va="top", fontsize=10, fontweight="bold", color="#b44a1e")
-    ax.text(0.84, 0.72, "a cloud AI engine", ha="center", va="top", fontsize=9, color="#b44a1e")
-    for i, line in enumerate(["gets the page text and a", "screenshot for that turn,", "under your own key or plan.", "", "Never: your passwords."]):
+                                lw=1.4, ec=NAVY, fc="#f4f6fb", linestyle="--"))
+    ax.text(0.84, 0.79, "From GitHub, once", ha="center", va="top", fontsize=10, fontweight="bold", color=NAVY)
+    ax.text(0.84, 0.72, "when you install a model", ha="center", va="top", fontsize=9, color=NAVY)
+    for i, line in enumerate(["the AI engine and the", "model's files, each one", "checked by fingerprint.", "", "Nothing of yours is sent."]):
         ax.text(0.84, 0.63 - i * 0.052, line, ha="center", va="top", fontsize=8.3,
-                color=INK if line.startswith("Never") else INK2, fontweight="bold" if line.startswith("Never") else "normal")
-    arrow(ax, (0.59, 0.47), (0.68, 0.55), color=ORANGE, ls="--")
-    ax.text(0.84, 0.25, "For banking or health:\nuse the local engine", ha="center", va="center", fontsize=8.5,
+                color=INK if line.startswith("Nothing") else INK2, fontweight="bold" if line.startswith("Nothing") else "normal")
+    arrow(ax, (0.68, 0.47), (0.595, 0.47), color=NAVY, ls="--")
+    ax.text(0.84, 0.25, "Banking and health pages:\nread on your PC, nothing sent", ha="center", va="center", fontsize=8.5,
             color=LOCAL, fontweight="bold")
     save(fig, "fig2_privacy.png")
 
@@ -465,46 +465,42 @@ def income():
 
 
 # ---------------------------------------------------------------------------
-# 11. Yuzal's two ways to think (the user's description, 2026-11-24)
+# 11. Yuzal's AI on the PC (local AI only since 2026-12-09; cloud AI "Coming soon...")
 
 def ai_modes():
     fig, ax = canvas(7.4, 4.5)
-    ax.text(0.0, 1.03, "Yuzal: two ways to think", fontsize=13, fontweight="bold", color=INK)
-    ax.text(0.0, 0.985, "Cloud AI for the strongest models; the local engine for private and highly secure documents.",
+    ax.text(0.0, 1.03, "Yuzal's AI, on your PC", fontsize=13, fontweight="bold", color=INK)
+    ax.text(0.0, 0.985, "TizCat comes without an AI model. The first time you open Yuzal, she sets one up for your PC.",
             fontsize=8.5, color=INK2)
-    # Cloud
-    ax.add_patch(FancyBboxPatch((0.0, 0.215), 0.46, 0.715, boxstyle="round,pad=0.01,rounding_size=0.02",
-                                lw=1.4, ec=NAVY, fc="#f4f6fb"))
-    ax.text(0.23, 0.885, "Cloud AI", ha="center", va="center", fontsize=11, fontweight="bold", color=NAVY)
-    box(ax, 0.025, 0.605, 0.41, 0.23, "TizCat Cloud subscription",
-        ["strong cloud models with no setup;", "TizCat pays its AI partners"])
-    tag(ax, 0.025, 0.605, 0.41, "Prices coming soon...", color=NAVY)
-    box(ax, 0.025, 0.345, 0.41, 0.23, "Your own key",
-        ["Gemini, ChatGPT, Claude and others;", "TizCat charges nothing for it"])
-    tag(ax, 0.025, 0.345, 0.41, "You pay your AI company, or use its free tier", color=NAVY)
-    ax.text(0.23, 0.275, "For each turn, the page text and a screenshot\ngo to that AI. Never your passwords.",
-            ha="center", va="center", fontsize=7.6, color=INK2, linespacing=1.3)
-    # Local
-    ax.add_patch(FancyBboxPatch((0.54, 0.215), 0.46, 0.715, boxstyle="round,pad=0.01,rounding_size=0.02",
+    ax.add_patch(FancyBboxPatch((0.0, 0.43), 1.0, 0.50, boxstyle="round,pad=0.01,rounding_size=0.02",
                                 lw=1.6, ec=LOCAL, fc="#f3faf6"))
-    ax.text(0.77, 0.885, "Local AI engine, on your laptop", ha="center", va="center", fontsize=11,
-            fontweight="bold", color=LOCAL)
-    box(ax, 0.565, 0.605, 0.41, 0.23, "Private and highly secure documents",
-        ["bank statements, medical records,", "contracts and tax forms"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL, size=9.2)
-    tag(ax, 0.565, 0.605, 0.41, "Switch to the local engine for these", color=LOCAL)
-    box(ax, 0.565, 0.345, 0.41, 0.23, "Free, and nothing leaves",
-        ["an open model runs through Ollama;", "about 16 GB of memory recommended"], fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
-    tag(ax, 0.565, 0.345, 0.41, "$0, no account, no limit but your hardware", color=LOCAL)
-    ax.text(0.77, 0.275, "The page, the document and your words\nstay on the laptop.",
-            ha="center", va="center", fontsize=7.6, color=INK2, linespacing=1.3)
-    # The switch between them
-    arrow(ax, (0.46, 0.59), (0.54, 0.59), color=GOLD, style="<|-|>", lw=2)
-    ax.add_patch(FancyBboxPatch((0.0, 0.03), 1.0, 0.13, boxstyle="round,pad=0.008,rounding_size=0.02",
+    ax.text(0.5, 0.895, "On your PC", ha="center", va="center", fontsize=11, fontweight="bold", color=LOCAL)
+    steps = [
+        ("1. Check", ["with your yes:", "memory, processor,", "graphics, free disk"]),
+        ("2. Suggest", ["the model that", "answers within a few", "seconds on this PC"]),
+        ("3. Install", ["from TizCat's GitHub;", "every file checked", "by fingerprint"]),
+        ("4. Answer", ["the page, documents", "and your words", "stay here"]),
+    ]
+    w, gap = 0.215, 0.028
+    for i, (title, lines) in enumerate(steps):
+        x = 0.025 + i * (w + gap)
+        fill, edge, color = (GOLD_SOFT, GOLD, "#8a5d0f") if i == 3 else (LOCAL_SOFT, LOCAL, LOCAL)
+        box(ax, x, 0.58, w, 0.26, title, lines, fill=fill, edge=edge, title_color=color, size=9.6)
+        if i < 3:
+            arrow(ax, (x + w, 0.71), (x + w + gap, 0.71), color=LOCAL)
+    ax.text(0.5, 0.50, "Models: Qwen3.5, Gemma 4 and gpt-oss (Apache 2.0), run by llama.cpp; change or remove them any time",
+            ha="center", va="center", fontsize=7.8, color=INK2, style="italic")
+    box(ax, 0.0, 0.18, 0.48, 0.19, "Free, and nothing leaves", ["$0, no account, no limit but your hardware"],
+        fill=LOCAL_SOFT, edge=LOCAL, title_color=LOCAL)
+    ax.add_patch(FancyBboxPatch((0.52, 0.18), 0.48, 0.19, boxstyle="round,pad=0.012,rounding_size=0.018",
+                                linewidth=1.2, edgecolor=NAVY, facecolor="#f4f6fb", linestyle="--"))
+    ax.text(0.76, 0.335, "Cloud AI", ha="center", va="top", fontsize=9.5, fontweight="bold", color=NAVY)
+    ax.text(0.76, 0.285, "for the hardest questions, only if you choose it", ha="center", va="top", fontsize=8, color=INK2)
+    tag(ax, 0.52, 0.18, 0.48, "Coming soon...", color=NAVY)
+    ax.add_patch(FancyBboxPatch((0.0, 0.03), 1.0, 0.1, boxstyle="round,pad=0.008,rounding_size=0.02",
                                 lw=1.2, ec=GOLD, fc="#fbf7ee"))
-    ax.text(0.5, 0.118, "Switch any time in Yuzal's panel: Model, then \"On this PC\"", ha="center", va="center",
-            fontsize=9.4, fontweight="bold", color="#8a5d0f")
-    ax.text(0.5, 0.065, "Either way, passwords never reach the AI, and read-only and never-submit keep you in control.",
-            ha="center", va="center", fontsize=8, color=INK2)
+    ax.text(0.5, 0.08, "Passwords never reach the AI, and read-only and never-submit keep you in control.",
+            ha="center", va="center", fontsize=9, fontweight="bold", color="#8a5d0f")
     save(fig, "fig11_ai_modes.png")
 
 
