@@ -226,18 +226,19 @@ const ok = (name, cond, saw) => { out[name] = { pass: !!cond, saw }; if (!cond) 
     const effortValues = await panel.ev(`[...document.querySelectorAll('#effort option')].map(o => o.value).join(',')`);
     ok("Effort offers no thinking and three thinking levels", effortValues === ",low,medium,high", effortValues);
     const readsValues = await panel.ev(`[...document.querySelectorAll('#reads option')].map(o => o.value).join(',')`);
-    ok("Reads offers auto, page text, OCR and both, with its eye", readsValues === "auto,text,ocr,both"
+    ok("Reads offers auto, page text, image and text + image, with its eye", readsValues === "auto,text,ocr,both"
+      && await panel.ev(`[...document.querySelectorAll('#reads option')].map(o => o.textContent).join(',')`) === "auto,page text,image,text + image"
       && await panel.ev(`!!document.querySelector('#reads-wrap svg.eye') && !document.querySelector('#reads-wrap').classList.contains('hidden')`), readsValues);
 
-    // 4c. OCR reads words that are only in a picture.
+    // 4c. "image" (OCR inside) reads words that are only in a picture.
     await panel.ev(`(() => { const r = document.querySelector('#reads'); r.value = 'ocr'; r.onchange(); return true; })()`);
     const eyeLit = await panel.ev(`document.querySelector('#reads-wrap').classList.contains('ocr-on')`);
     const beforeOcr = await panel.ev(`document.querySelectorAll('#chat .bubble.assistant').length`);
     await panel.ev(`(() => { const i = document.querySelector('#input'); i.value = 'What time does the harbor ferry depart? Answer with the time.'; document.querySelector('#btn-send').click(); return true; })()`);
     const ocrAnswer = await until(() => panel.ev(`(() => { const b = document.querySelectorAll('#chat .bubble.assistant');
       return b.length > ${beforeOcr} ? b[b.length - 1].textContent : null; })()`), 120000, 500);
-    ok("with OCR chosen, the eye is lit", eyeLit, eyeLit);
-    ok("OCR reads the time that is only in a picture", ocrAnswer && /7[:.]15/.test(ocrAnswer), ocrAnswer);
+    ok("with image chosen, the eye is lit", eyeLit, eyeLit);
+    ok("image reads the time that is only in a picture", ocrAnswer && /7[:.]15/.test(ocrAnswer), ocrAnswer);
     await panel.ev(`(() => { const r = document.querySelector('#reads'); r.value = 'auto'; r.onchange(); return true; })()`);
 
     // 4d. "Think a little": the model thinks within its cap, then answers.

@@ -40,10 +40,11 @@ catalog there decides which versions.
   for each question (the engine's `thinking_budget_tokens`); gpt-oss always
   thinks a little and takes low, medium and high (`reasoning_effort`). Each
   model keeps its own level (`localAi.effortBy`).
-- **Reads** (the eye) says what Yuzal reads of the page: *page text*, *OCR*
-  (the words Windows' own text recognition reads off a screenshot, through
+- **Reads** (the eye) says what Yuzal reads of the page: *page text*, *image*
+  (OCR inside, a word people do not need to know: the words Windows' own text
+  recognition reads off a screenshot, through
   the helper's `ocr` request; the page's buttons and links are still sent so
-  she can act), *text + OCR*, or *auto* (the page's text, OCR as well when a
+  she can act), *text + image*, or *auto* (the page's text, OCR as well when a
   page has under 200 characters of its own text, and a screenshot for a model
   that sees pictures when the question is about how something looks). OCR
   works with every model, offline, in about a quarter of a second.

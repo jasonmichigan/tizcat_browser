@@ -42,12 +42,13 @@
             quickest level is <b>think a little</b>.</p>
           <label class="srow" id="s-reads-row">Reads<select id="s-reads"></select></label>
           <p class="shint" id="s-reads-hint">What Yuzal reads of the page. <b>Page text</b>: the
-            text in the page itself, the quickest. <b>OCR</b>: the words Windows reads off a
-            screenshot of what is on screen, for scans, pictures of text and pages that hide
-            their text; buttons and links are still read, so Yuzal can act. <b>Text + OCR</b>:
-            both. <b>Auto</b> reads the page's text, adds OCR when a page has almost no text of
-            its own, and shows a model that sees pictures a screenshot when you ask how
-            something looks. OCR runs on this PC, like the model.</p>
+            text in the page itself, the quickest. <b>Image</b>: Yuzal takes a picture of what is
+            on screen and reads the words in it, for scans, photos of documents and pages whose
+            text cannot be copied; buttons and links are still read, so she can act.
+            <b>Text + image</b>: both. <b>Auto</b> reads the page's text, adds the words in a
+            picture of the screen when a page has almost no text of its own, and shows a model
+            that sees pictures the picture itself when you ask how something looks. Reading the
+            picture happens on this PC, like the model.</p>
           <label class="srow">Maximum steps per request
             <input type="number" id="s-maxsteps" min="1" max="30" /></label>
           <p class="shint">One step is: read the page, decide, act. Yuzal stops at this

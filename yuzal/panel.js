@@ -850,12 +850,14 @@ if (els.effort) els.effort.onchange = () => { saveEffort(els.effort.value); sync
 
 // ---- Reads: what Yuzal reads of the page (the eye) ----
 const READS_TITLES = {
-  auto: "Auto: the page's text, plus OCR when a page has almost no text of its own (a scan or a "
-    + "picture of text), and a screenshot for a model that sees pictures when you ask how something looks.",
+  auto: "Auto: the page's text, plus the words in a picture of the screen when a page has almost no "
+    + "text of its own (a scan or a photo of a document), and the picture itself for a model that sees "
+    + "pictures when you ask how something looks.",
   text: "Page text: only the text in the page itself. The quickest.",
-  ocr: "OCR: the words Windows reads off a screenshot of what is on screen, for scans, pictures of "
-    + "text and pages that hide their text. Buttons and links are still read, so Yuzal can act.",
-  both: "Text + OCR: the page's text and the words read off the screen. The most complete, a little slower.",
+  ocr: "Image: Yuzal takes a picture of what is on screen and reads the words in it, for scans, photos "
+    + "of documents and pages whose text cannot be copied. Buttons and links are still read, so she can act.",
+  both: "Text + image: the page's text and the words read from a picture of the screen. The most "
+    + "complete, a little slower.",
 };
 let localReads = "auto";
 function syncReads(value) {

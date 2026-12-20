@@ -156,17 +156,17 @@ async function runTurn(text, opts, emit) {
     let ocrText = "";
     if (onPc && localai.wantsOcr(reads, pageState)) {
       if (shot.b64) {
-        emit({ type: "status", text: "reading the screen (OCR)…" });
+        emit({ type: "status", text: "reading the words on screen…" });
         const o = await localai.ocr(shot.b64);
         if (o.ok) ocrText = o.text || "";
         else if (reads !== "auto") {
-          emit({ type: "status", text: "OCR did not work, answering from the page's text" });
+          emit({ type: "status", text: "couldn't read the screen as an image, answering from the page's text" });
           ocrNote = o.missing || /unknown request/i.test(o.error || "")
-            ? " (OCR needs TizCat's updated Local AI helper: restart TizCat once.)"
-            : ` (OCR did not work: ${o.error || "unknown error"})`;
+            ? " (Reading the screen as an image needs TizCat's updated Local AI helper: restart TizCat once.)"
+            : ` (Reading the screen as an image did not work: ${o.error || "unknown error"})`;
         }
       } else if (reads !== "auto") {
-        emit({ type: "status", text: "couldn't capture the page for OCR, answering from its text" });
+        emit({ type: "status", text: "couldn't capture the screen, answering from the page's text" });
       }
     }
 

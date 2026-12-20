@@ -111,8 +111,9 @@ export function thinkingPlan(entry, effort) {
 export const READS = [
   ["auto", "auto"],
   ["text", "page text"],
-  ["ocr", "OCR"],
-  ["both", "text + OCR"],
+  // "ocr" and "both" are shown as "image": OCR is a word for specialists.
+  ["ocr", "image"],
+  ["both", "text + image"],
 ];
 const SHORT_PAGE_CHARS = 200;
 
